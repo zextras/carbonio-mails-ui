@@ -8,6 +8,7 @@ import { useCallback, useMemo } from 'react';
 import { ErrorSoapBodyResponse } from '@zextras/carbonio-ui-soap-lib';
 import { useTranslation } from 'react-i18next';
 
+import { announce } from 'commons/announce';
 import { TIMEOUTS } from 'constants/index';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
 import { convActionEmailStoreAction } from 'store/emails/actions/conv-action-action';
@@ -144,17 +145,19 @@ export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillA
 				undoSnackbarCount += 1;
 				let close = (): void => undefined;
 				const timer = holdableTimeout(UNDO_SNACKBAR_TIMEOUT, () => close());
+				const label = t('snackbar.tag_removed', {
+					tag: tagName,
+					defaultValue: '"{{tag}}" tag removed'
+				});
+				const actionLabel = t('label.undo', 'Undo');
 				close = createSnackbar({
 					key: `tag-undo-${undoSnackbarCount}`,
 					replace: true,
 					severity: 'info',
-					label: t('snackbar.tag_removed', {
-						tag: tagName,
-						defaultValue: '"{{tag}}" tag removed'
-					}),
+					label,
 					disableAutoHide: true,
 					hideButton: false,
-					actionLabel: t('label.undo', 'Undo'),
+					actionLabel,
 					onMouseEnter: () => timer.hold('pointer'),
 					onMouseLeave: () => timer.release('pointer'),
 					onFocus: () => timer.hold('focus'),
@@ -164,6 +167,8 @@ export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillA
 						undoRemoval(tagName, options?.undoMessageIds, options?.onUndo);
 					}
 				});
+				// What a snackbar that is a status message would be read as: its text, then its button
+				announce(`${label}. ${actionLabel}`);
 			});
 		},
 		[createSnackbar, runTagAction, showError, t, undoRemoval]

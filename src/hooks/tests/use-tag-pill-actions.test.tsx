@@ -68,6 +68,39 @@ describe('useTagPillActions', () => {
 			return user;
 		};
 
+		test('is read by screen readers, with its UNDO', async () => {
+			await removeUrgent();
+
+			advance(200);
+
+			expect(screen.getByRole('status')).toHaveTextContent(`${REMOVED}. Undo`);
+		});
+
+		test('a second removal is read alone', async () => {
+			const { result } = setupHook(useTagPillActions, {
+				initialProps: [{ kind: 'message', ids: ['10'] }]
+			});
+			createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+			act(() => result.current.removeTag('Urgent'));
+			await screen.findByText(REMOVED);
+			createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+			act(() => result.current.removeTag('Client'));
+			await screen.findByText('"Client" tag removed');
+
+			advance(200);
+
+			expect(screen.getByRole('status')).toHaveTextContent(/^"Client" tag removed\. Undo$/);
+		});
+
+		test('is no longer in the page once read', async () => {
+			await removeUrgent();
+			advance(200);
+
+			advance(5100);
+
+			expect(screen.getByRole('status')).toBeEmptyDOMElement();
+		});
+
 		test('goes after 5 seconds', async () => {
 			await removeUrgent();
 
