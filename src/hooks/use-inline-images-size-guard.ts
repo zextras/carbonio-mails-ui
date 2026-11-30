@@ -6,8 +6,9 @@
 import { useCallback } from 'react';
 
 import { useSnackbar } from '@zextras/carbonio-design-system';
-import { t, useUserSettings } from '@zextras/carbonio-shell-ui';
+import { t as translate, useUserSettings } from '@zextras/carbonio-shell-ui';
 
+import { withItalianFallback } from 'helpers/compose-errors-italian';
 import { useEditorsStore } from 'store/editor';
 import { selectUnsavedAttachmentsSize } from 'store/editor/store-selectors';
 import { MailsEditorV2 } from 'types/editor';
@@ -64,6 +65,7 @@ export const useInlineImagesSizeGuard = (
 			if (!editor || !wouldExceedMaxMessageSize({ editor, files, maxMessageSize })) {
 				return true;
 			}
+			const t = withItalianFallback(translate);
 			createSnackbar({
 				key: `inline-images-exceed-max-size-${editorId}`,
 				replace: true,

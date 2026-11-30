@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 
 import { TIMEOUTS } from '../../../constants';
 import { buildSavedAttachments } from '../../../helpers/attachments';
+import { getComposeErrorSnackbarProps } from '../../../helpers/compose-errors';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
 import { normalizeMailMessageFromSoap } from 'normalizations/normalize-message';
 import { getEditor } from 'store/editor/hooks/editors';
@@ -103,33 +104,35 @@ export const useSaveDraftFromEditor = (
 				return;
 			}
 
-			const handleError = (err: string): void => {
+			const handleError = (abortReason: string, error: unknown): void => {
 				useEditorsStore.getState().setDraftSaveProcessStatus(editorId, {
 					status: 'aborted',
-					abortReason: err
+					abortReason
 				});
 
+				const { message, timeout } = getComposeErrorSnackbarProps(error, t);
 				createSnackbar({
 					key: `save-draft`,
 					replace: true,
 					severity: 'error',
-					label: t('label.error_try_again', 'Something went wrong, please try again'),
-					autoHideTimeout: 3000
+					label: message,
+					autoHideTimeout: timeout
 				});
-				options?.onError && options.onError(err);
+				options?.onError && options.onError(abortReason);
 			};
 
 			// Update messages store
 			saveDraftEmailStoreAction({ editor })
 				.then((res) => {
 					if ('Fault' in res) {
-						handleError(res.Fault.Detail?.Error?.Detail);
+						handleError(res.Fault.Detail?.Error?.Detail, res);
 						return;
 					}
 
 					if (!res.m) {
 						handleError(
-							t('label.save_draft.incomplete_response', 'The save draft response is incomplete')
+							t('label.save_draft.incomplete_response', 'The save draft response is incomplete'),
+							res
 						);
 						return;
 					}
@@ -157,7 +160,7 @@ export const useSaveDraftFromEditor = (
 						status: 'aborted',
 						abortReason: err
 					});
-					handleError(err);
+					handleError(err, err);
 					options?.onError?.(err);
 				});
 

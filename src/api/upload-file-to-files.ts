@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+import { FilesUploadError } from 'api/errors/files-upload-error';
 
 type FileUploadSuccessResponse = {
 	nodeId: string;
@@ -53,6 +54,14 @@ export function uploadToFiles({ file }: { file: File }): UploadResult {
 				signal: abortController.signal
 			});
 
+			if (!response.ok) {
+				throw new FilesUploadError({
+					status: response.status,
+					body: await response.text().catch(() => ''),
+					fileName: file.name
+				});
+			}
+
 			const data = await response.json();
 
 			if (!data?.nodeId || data.nodeId === '' || typeof data.nodeId !== 'string') {
@@ -61,6 +70,9 @@ export function uploadToFiles({ file }: { file: File }): UploadResult {
 
 			return data.nodeId;
 		} catch (error) {
+			if (error instanceof FilesUploadError) {
+				throw error;
+			}
 			const message = error instanceof Error ? error.message : 'Unknown error';
 			throw new Error(`File upload failed: ${message}`);
 		}

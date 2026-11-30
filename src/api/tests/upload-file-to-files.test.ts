@@ -11,6 +11,7 @@ import {
 	APIInterceptor,
 	createAPIInterceptor
 } from '@test-utils/network/msw/create-api-interceptor';
+import { FilesUploadError } from 'api/errors/files-upload-error';
 import { encodeBase64, uploadToFiles } from 'api/upload-file-to-files';
 
 describe('encodeBase64', () => {
@@ -140,6 +141,21 @@ describe('uploadToFiles', () => {
 			await expect(upload).rejects.toThrow(
 				'File upload failed: Upload successful but no valid nodeId returned'
 			);
+		});
+
+		it('throws an error with the status and the body when the Files service refuses the upload', async () => {
+			vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+				new Response('account is in over quota', { status: 422 })
+			);
+
+			const rejection = await uploadToFiles({ file }).upload.catch((error) => error);
+
+			expect(rejection).toBeInstanceOf(FilesUploadError);
+			expect(rejection).toMatchObject({
+				status: 422,
+				body: 'account is in over quota',
+				fileName: 'myfile.txt'
+			});
 		});
 
 		it('throws if the server returns HTTP 4xx/5xx without response payload (network failure)', async () => {

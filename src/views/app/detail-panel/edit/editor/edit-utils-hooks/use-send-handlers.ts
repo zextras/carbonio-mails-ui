@@ -9,11 +9,11 @@ import { useCallback } from 'react';
 import { useModal, useSnackbar } from '@zextras/carbonio-design-system';
 import { ErrorSoapBodyResponse, t } from '@zextras/carbonio-shell-ui';
 
-import { checkSubjectAndAttachment } from '../check-subject-attachment';
-import { getErrorSnackbarProps } from './use-error-handler';
 import { createEditBoard } from '../../edit-view-board';
+import { checkSubjectAndAttachment } from '../check-subject-attachment';
 import { ensureInlineImagesConverted } from '../plugins/inline-image-conversion-registry';
 import { EDIT_VIEW_CLOSING_REASONS, EditViewActions, TIMEOUTS } from 'constants/index';
+import { getComposeErrorSnackbarProps } from 'helpers/compose-errors';
 import {
 	deleteEditor,
 	useEditorAttachments,
@@ -86,7 +86,7 @@ export const useSendHandlers = (
 
 	const onSendError = useCallback(
 		(error: SaveDraftResponse | ErrorSoapBodyResponse): void => {
-			const { message, timeout } = getErrorSnackbarProps(error);
+			const { message, timeout } = getComposeErrorSnackbarProps(error, t);
 			createSnackbar({
 				key: `mail-${editorId}`,
 				replace: true,

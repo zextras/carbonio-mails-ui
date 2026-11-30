@@ -9,6 +9,7 @@ import { map, remove } from 'lodash';
 import { v4 as uuid } from 'uuid';
 
 import { convertToDecimal } from 'commons/utilities';
+import { UploadErrorInfo } from 'helpers/compose-errors';
 
 export type UploadAttachmentResponse = Array<{ aid: string } | null>;
 
@@ -17,10 +18,21 @@ export function parse(str: string): Array<Array<{ aid: string }>> {
 	return Function(`'use strict'; return (${str})`)();
 }
 
+const getUploadErrorInfo = (reason: unknown): UploadErrorInfo => {
+	if (!axios.isAxiosError(reason)) {
+		return {};
+	}
+	return {
+		httpStatus: reason.response?.status,
+		faultCode: reason.response?.headers?.['x-zimbra-fault-code'],
+		isNetworkError: !reason.response && reason.code !== 'ERR_CANCELED'
+	};
+};
+
 export type UploadCallbacks = {
 	onUploadProgress?: (file: File, uploadId: string, percentage: number) => void;
 	onUploadComplete?: (file: File, uploadId: string, attachmentId: string) => void;
-	onUploadError?: (file: File, uploadId: string, error: string) => void;
+	onUploadError?: (file: File, uploadId: string, error: string, info?: UploadErrorInfo) => void;
 };
 
 export type UploadAttachmentOptions = UploadCallbacks;
@@ -73,15 +85,20 @@ export const uploadAttachmentApi = (
 		.then((txt) => parse(`[${txt}]`))
 		.then((val) => {
 			if (!val[2]) {
+				// The upload servlet declares its errors in the body of an HTTP 200 response
+				const bodyStatus: unknown = (val as Array<unknown>)[0];
 				options?.onUploadError &&
-					options?.onUploadError(file, uploadId, 'The upload process returned no aid');
+					options?.onUploadError(file, uploadId, 'The upload process returned no aid', {
+						uploadStatus: typeof bodyStatus === 'number' ? bodyStatus : undefined
+					});
 				return;
 			}
 
 			options?.onUploadComplete && options?.onUploadComplete(file, uploadId, val[2][0].aid);
 		})
 		.catch((reason) => {
-			options?.onUploadError && options?.onUploadError(file, uploadId, reason);
+			options?.onUploadError &&
+				options?.onUploadError(file, uploadId, reason, getUploadErrorInfo(reason));
 		});
 
 	return {
@@ -134,8 +151,8 @@ export const uploadAttachmentsApi = (
 			options?.onUploadComplete && options.onUploadComplete(file, uploadId, attachmentId);
 			removeRunningUpload(uploadId, 'completed');
 		},
-		onUploadError: (file, uploadId, error): void => {
-			options?.onUploadError && options.onUploadError(file, uploadId, error);
+		onUploadError: (file, uploadId, error, info): void => {
+			options?.onUploadError && options.onUploadError(file, uploadId, error, info);
 			removeRunningUpload(uploadId, 'error');
 		}
 	};

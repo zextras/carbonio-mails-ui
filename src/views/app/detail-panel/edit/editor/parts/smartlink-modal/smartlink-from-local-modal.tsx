@@ -12,6 +12,8 @@ import { SmartlinkAwaitingConfirmModal } from './smartlink-awaiting-confirm-moda
 import { SmartlinkUploadingModal } from './smartlink-uploading-modal';
 import { CreateLinkType, Link } from './types';
 import { uploadToFiles } from 'api/upload-file-to-files';
+import { TIMEOUTS } from 'constants/index';
+import { getSmartlinkErrorMessage } from 'helpers/compose-errors';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
 import { useEditorText } from 'store/editor/hooks';
 import { generateSmartLinkHtml, insertAboveSignature } from 'ui-actions/utils';
@@ -31,16 +33,19 @@ export const SmartlinkFromLocalModal = ({
 	const [getLink, getLinkAvailable] =
 		useIntegratedFunction<(props: CreateLinkType) => Promise<Link>>('get-link');
 	const { createSnackbar } = useUiUtilities();
-	const errorSnackbar = useCallback(() => {
-		createSnackbar({
-			key: 'create-public-link-error',
-			replace: true,
-			severity: 'error',
-			hideButton: true,
-			label: t('label.error_try_again', 'Something went wrong, please try again'),
-			autoHideTimeout: 3000
-		});
-	}, [createSnackbar, t]);
+	const errorSnackbar = useCallback(
+		(error?: unknown) => {
+			createSnackbar({
+				key: 'create-public-link-error',
+				replace: true,
+				severity: 'error',
+				hideButton: true,
+				label: getSmartlinkErrorMessage(error, t),
+				autoHideTimeout: TIMEOUTS.COMPOSE_ERROR_TIMEOUT
+			});
+		},
+		[createSnackbar, t]
+	);
 
 	const uploadCancelledSnackbar = useCallback(() => {
 		createSnackbar({
@@ -107,7 +112,7 @@ export const SmartlinkFromLocalModal = ({
 			if (error instanceof Error && error.name === 'CanceledError') {
 				uploadCancelledSnackbar();
 			} else {
-				errorSnackbar();
+				errorSnackbar(error);
 			}
 			onClose();
 			setAwaitingConfirmation(true);

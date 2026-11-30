@@ -499,6 +499,12 @@ export const TIMEOUTS = {
 	COMPLETED_UPLOAD_NOTIFICATION_VISIBILITY: 3000,
 	INVALID_EMAIL_RECIPIENT_TIMEOUT: 5000,
 	/**
+	 * How long the snackbars describing why a compose operation (upload, draft
+	 * save, send) failed stay visible: these messages are longer than the
+	 * generic ones and tell the user what to do next.
+	 */
+	COMPOSE_ERROR_TIMEOUT: 5000,
+	/**
 	 * How long the send waits for the inline `data:` images to be converted into
 	 * inline attachments before giving up and sending the message as it is.
 	 */

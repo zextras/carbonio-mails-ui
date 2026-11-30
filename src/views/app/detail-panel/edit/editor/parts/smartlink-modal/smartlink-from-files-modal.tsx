@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { SmartlinkAwaitingConfirmModal } from './smartlink-awaiting-confirm-modal';
 import { CreateLinkType, Link } from './types';
 import { FileNode } from '../../edit-utils-hooks/use-upload-from-files';
+import { TIMEOUTS } from 'constants/index';
+import { getSmartlinkErrorMessage } from 'helpers/compose-errors';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
 import { useEditorText } from 'store/editor/hooks';
 import { generateSmartLinkHtml, insertAboveSignature } from 'ui-actions/utils';
@@ -24,21 +26,24 @@ export const SmartlinkFromFilesModal = ({
 	fileNodes: Array<FileNode>;
 	editorId: string;
 }): React.JSX.Element => {
-	const [t] = useTranslation();
 	const [getLink, getLinkAvailable] =
 		useIntegratedFunction<(props: CreateLinkType) => Promise<Link>>('get-link');
+	const [t] = useTranslation();
 	const { createSnackbar } = useUiUtilities();
 
-	const errorSnackbar = useCallback(() => {
-		createSnackbar({
-			key: 'create-public-link-error',
-			replace: true,
-			severity: 'error',
-			hideButton: true,
-			label: t('label.error_try_again', 'Something went wrong, please try again'),
-			autoHideTimeout: 3000
-		});
-	}, [createSnackbar, t]);
+	const errorSnackbar = useCallback(
+		(error?: unknown) => {
+			createSnackbar({
+				key: 'create-public-link-error',
+				replace: true,
+				severity: 'error',
+				hideButton: true,
+				label: getSmartlinkErrorMessage(error, t),
+				autoHideTimeout: TIMEOUTS.COMPOSE_ERROR_TIMEOUT
+			});
+		},
+		[createSnackbar, t]
+	);
 
 	const { getText, setText } = useEditorText(editorId);
 
@@ -81,8 +86,8 @@ export const SmartlinkFromFilesModal = ({
 
 			setText({ plainText: newPlainText, richText: newRichText });
 			onClose();
-		} catch {
-			errorSnackbar();
+		} catch (error) {
+			errorSnackbar(error);
 			onClose();
 		}
 	}, [errorSnackbar, fileNodes, getLink, getLinkAvailable, getText, onClose, setText]);

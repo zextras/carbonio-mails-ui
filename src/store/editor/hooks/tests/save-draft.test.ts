@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { act } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import * as shell from '@zextras/carbonio-shell-ui';
 import { HttpResponse } from 'msw';
 
@@ -84,6 +84,69 @@ describe('useEditorDraftSave', () => {
 			// Well, "Almost!" immediately
 			await vi.advanceTimersByTimeAsync(100);
 			expect(saveDraftApi.getCalledTimes()).toBe(1);
+		});
+	});
+	describe('Save draft failure', () => {
+		const respondWithFault = (code: string, reason: string): void => {
+			createAPIInterceptor(
+				'post',
+				'/service/soap/SaveDraftRequest',
+				HttpResponse.json({
+					Body: { Fault: { Detail: { Error: { Code: code } }, Reason: { Text: reason } } }
+				})
+			);
+		};
+
+		it('tells the user the reason when the server reports a known error', async () => {
+			const { editor } = setupSaveDraftTest();
+			const { result: hookResult } = setupHook(useSaveDraftFromEditor, {
+				initialProps: [editor.id]
+			});
+			respondWithFault('service.FAILURE', 'quota service unavailable: not reachable');
+
+			act(() => hookResult.current.immediateSaveDraft());
+			await vi.advanceTimersByTimeAsync(100);
+
+			expect(
+				screen.getByText(
+					'The storage quota service is temporarily unavailable. Please try again in a few moments'
+				)
+			).toBeInTheDocument();
+			expect(screen.queryByText('Something went wrong, please try again')).not.toBeInTheDocument();
+		});
+
+		it('tells the user the reason when the response is not a valid JSON', async () => {
+			const { editor } = setupSaveDraftTest();
+			const { result: hookResult } = setupHook(useSaveDraftFromEditor, {
+				initialProps: [editor.id]
+			});
+			createAPIInterceptor(
+				'post',
+				'/service/soap/SaveDraftRequest',
+				new HttpResponse('<html>Bad Gateway</html>', { status: 502 })
+			);
+
+			act(() => hookResult.current.immediateSaveDraft());
+			await vi.advanceTimersByTimeAsync(100);
+
+			expect(
+				screen.getByText(
+					'The server sent an unexpected response. Please try again in a few moments'
+				)
+			).toBeInTheDocument();
+		});
+
+		it('keeps the generic message when the error is not known', async () => {
+			const { editor } = setupSaveDraftTest();
+			const { result: hookResult } = setupHook(useSaveDraftFromEditor, {
+				initialProps: [editor.id]
+			});
+			respondWithFault('some.other.error', '');
+
+			act(() => hookResult.current.immediateSaveDraft());
+			await vi.advanceTimersByTimeAsync(100);
+
+			expect(screen.getByText('Something went wrong, please try again')).toBeInTheDocument();
 		});
 	});
 	describe('Debounced save draft', () => {

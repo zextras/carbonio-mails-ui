@@ -15,6 +15,7 @@ import {
 } from 'api/upload-attachments-api';
 import { TIMEOUTS } from 'constants/index';
 import { composeAttachmentDownloadUrl } from 'helpers/attachments';
+import { getUploadErrorMessage, UploadErrorInfo } from 'helpers/compose-errors';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
 import { composeCidUrlFromContentId } from 'store/editor/editor-transformations';
 import {
@@ -29,19 +30,16 @@ import { AttachmentUploadProcessStatus, UnsavedAttachment } from 'types/attachme
 import { MailsEditorV2 } from 'types/editor';
 import { BASE_64_CONVERSION_RATE } from 'views/app/detail-panel/edit/editor/edit-utils-hooks/constants';
 
-const useNotifyUploadError = (): ((file: File) => void) => {
+const useNotifyUploadError = (): ((file: File, info?: UploadErrorInfo) => void) => {
 	const { createSnackbar } = useUiUtilities();
 	return useCallback(
-		(file) => {
+		(file, info) => {
 			createSnackbar({
 				key: `upload-error`,
 				replace: true,
 				severity: 'error',
-				label: t('label.errors.upload_failed_generic', {
-					filename: file.name,
-					defaultValue: 'Upload failed for the file "{{filename}}"'
-				}),
-				autoHideTimeout: TIMEOUTS.SNACKBAR_DEFAULT_TIMEOUT
+				label: getUploadErrorMessage(file.name, t, info),
+				autoHideTimeout: TIMEOUTS.COMPOSE_ERROR_TIMEOUT
 			});
 		},
 		[createSnackbar]
@@ -126,15 +124,20 @@ export const useEditorAttachments = (editorId: MailsEditorV2['id']): EditorAttac
 				callbacks?.onUploadProgress && callbacks.onUploadProgress(file, uploadId, percentage);
 			},
 
-			onUploadError: (file: File, uploadId: string, error: string): void => {
+			onUploadError: (
+				file: File,
+				uploadId: string,
+				error: string,
+				info?: UploadErrorInfo
+			): void => {
 				const setUploadStatus = useEditorsStore.getState().setAttachmentUploadStatus;
 				const status: AttachmentUploadProcessStatus = {
 					status: 'aborted',
 					abortReason: error
 				};
-				notifyUploadError(file);
+				notifyUploadError(file, info);
 				setUploadStatus(editorId, uploadId, status);
-				callbacks?.onUploadError && callbacks.onUploadError(file, uploadId, error);
+				callbacks?.onUploadError && callbacks.onUploadError(file, uploadId, error, info);
 			},
 
 			onUploadComplete: (file: File, uploadId: string, attachmentId: string): void => {
