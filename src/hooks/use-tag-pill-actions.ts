@@ -68,7 +68,8 @@ type TagPillActionsTarget = {
 
 export type TagPillActions = {
 	/**
-	 * Removes the tag, without confirmation; the snackbar offers Undo, then `onUndo` is called.
+	 * Removes the tag, without confirmation; the snackbar offers Undo, and once the tag is back it says
+	 * so and `onUndo` is called.
 	 * `undoMessageIds`: Undo tags these messages only, those that had the tag (a conversation's messages
 	 * don't all have each of its tags).
 	 */
@@ -161,19 +162,44 @@ export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillA
 		[createSnackbar, t]
 	);
 
+	/** The tag is on the target again: a menu check or an Undo. */
+	const showApplied = useCallback(
+		(tagName: string) => {
+			const label = t('snackbar.tag_applied', {
+				tag: tagName,
+				defaultValue: '"{{tag}}" tag applied'
+			});
+			createSnackbar({
+				key: 'tag',
+				replace: true,
+				severity: 'info',
+				label,
+				autoHideTimeout: TIMEOUTS.SNACKBAR_DEFAULT_TIMEOUT,
+				hideButton: true
+			});
+			announce(label);
+		},
+		[createSnackbar, t]
+	);
+
 	const undoRemoval = useCallback(
 		async (tagName: string, undoMessageIds: Array<string> | undefined, onUndo?: () => void) => {
+			const removalsBefore = undoSnackbarCount;
 			// Without the messages (not loaded), the tag goes back on the whole target
 			const undo = undoMessageIds?.length
 				? msgActionEmailStoreAction({ operation: 'tag', ids: undoMessageIds, tagName })
 				: runTagAction('tag', tagName);
 			if (await succeeded(undo)) {
+				// A removal made meanwhile keeps its snackbar, and its Undo
+				if (undoSnackbarCount === removalsBefore) {
+					showApplied(tagName);
+				}
 				onUndo?.();
 			} else {
 				showError();
 			}
 		},
-		[runTagAction, showError]
+		[runTagAction, showApplied, showError]
 	);
 
 	const removeTag = useCallback<TagPillActions['removeTag']>(
@@ -220,26 +246,14 @@ export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillA
 	const applyTag = useCallback<TagPillActions['applyTag']>(
 		(tagName) => {
 			succeeded(runTagAction('tag', tagName)).then((ok) => {
-				if (!ok) {
+				if (ok) {
+					showApplied(tagName);
+				} else {
 					showError();
-					return;
 				}
-				const label = t('snackbar.tag_applied', {
-					tag: tagName,
-					defaultValue: '"{{tag}}" tag applied'
-				});
-				createSnackbar({
-					key: 'tag',
-					replace: true,
-					severity: 'info',
-					label,
-					autoHideTimeout: TIMEOUTS.SNACKBAR_DEFAULT_TIMEOUT,
-					hideButton: true
-				});
-				announce(label);
 			});
 		},
-		[createSnackbar, runTagAction, showError, t]
+		[runTagAction, showApplied, showError]
 	);
 
 	const toggleMenuTag = useCallback<TagPillActions['toggleMenuTag']>(

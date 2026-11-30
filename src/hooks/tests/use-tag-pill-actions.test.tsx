@@ -56,6 +56,62 @@ describe('useTagPillActions', () => {
 		await vi.waitFor(() => expect(onUndo).toHaveBeenCalledTimes(1));
 	});
 
+	test('an Undo that succeeds says the tag is applied again, also to screen readers', async () => {
+		createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+		const { result, user } = setupHook(useTagPillActions, {
+			initialProps: [{ kind: 'message', ids: ['10'] }]
+		});
+
+		act(() => result.current.removeTag('Urgent'));
+		const undoButton = await screen.findByRole('button', { name: /undo/i });
+		const undo = createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+		await user.click(undoButton);
+		await undo;
+
+		expect(await screen.findByText('"Urgent" tag applied')).toBeInTheDocument();
+		act(() => {
+			vi.advanceTimersByTime(200);
+		});
+		expect(screen.getByRole('status')).toHaveTextContent(/^"Urgent" tag applied$/);
+	});
+
+	test('an Undo answered after another removal keeps the Undo of that removal', async () => {
+		createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+		const onUndo = vi.fn();
+		const { result, user } = setupHook(useTagPillActions, {
+			initialProps: [{ kind: 'message', ids: ['10'] }]
+		});
+
+		act(() => result.current.removeTag('Urgent', { onUndo }));
+		const undoButton = await screen.findByRole('button', { name: /undo/i });
+		let answerUndo = (): void => undefined;
+		const undoAnswered = new Promise<void>((resolve) => {
+			answerUndo = resolve;
+		});
+		// Only the Undo (op "tag") waits: the next removal (op "!tag") is answered at once
+		getSetupServer().use(
+			http.post(MSG_ACTION_URL, async ({ request }) => {
+				const body = (await request.json()) as {
+					Body: { MsgActionRequest: MsgActionRequest };
+				};
+				if (body.Body.MsgActionRequest.action.op === 'tag') {
+					await undoAnswered;
+				}
+				return HttpResponse.json({ Body: { MsgActionResponse: {} } });
+			})
+		);
+		await user.click(undoButton);
+		act(() => result.current.removeTag('Personal'));
+		expect(await screen.findByText(PERSONAL_REMOVED)).toBeInTheDocument();
+
+		answerUndo();
+		await vi.waitFor(() => expect(onUndo).toHaveBeenCalledTimes(1));
+
+		expect(screen.getByText(PERSONAL_REMOVED)).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: /undo/i })).toBeInTheDocument();
+		expect(screen.queryByText(/tag applied/)).not.toBeInTheDocument();
+	});
+
 	describe('the Undo snackbar', () => {
 		const REMOVED = '"Urgent" tag removed';
 		const advance = (ms: number): void => {
@@ -163,6 +219,10 @@ describe('useTagPillActions', () => {
 
 		expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
 		expect(onUndo).not.toHaveBeenCalled();
+		act(() => {
+			vi.advanceTimersByTime(200);
+		});
+		expect(screen.getByRole('status')).not.toHaveTextContent(/applied/);
 	});
 
 	test('removing a tag from a conversation sends !tag for the whole conversation', async () => {
