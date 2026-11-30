@@ -13,6 +13,7 @@ import { TIMEOUTS } from 'constants/index';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
 import { convActionEmailStoreAction } from 'store/emails/actions/conv-action-action';
 import { msgActionEmailStoreAction } from 'store/emails/actions/msg-action-action';
+import { getConversationById, getConversationMessages, getMessageById } from 'store/emails/store';
 
 /** How long the snackbar of a removed tag offers Undo, as the other snackbars with Undo. */
 const UNDO_SNACKBAR_TIMEOUT = 5000;
@@ -71,12 +72,54 @@ export type TagPillActions = {
 	 * `undoMessageIds`: Undo tags these messages only, those that had the tag (a conversation's messages
 	 * don't all have each of its tags).
 	 */
-	removeTag: (
-		tagName: string,
-		options?: { onUndo?: () => void; onError?: () => void; undoMessageIds?: Array<string> }
-	) => void;
-	/** Applies or removes the tag at once, without a snackbar (the tag menu). */
-	toggleTag: (tagName: string, apply: boolean) => void;
+	removeTag: (tagName: string, options?: RemoveTagOptions) => void;
+	/** Applies the tag; the snackbar says so, without Undo. */
+	applyTag: (tagName: string) => void;
+	/**
+	 * A check in a tag menu of the target: a tag `applied` is removed as `removeTag` does, Undo on the
+	 * messages that had it; otherwise it is applied.
+	 */
+	toggleMenuTag: (tag: { id: string; name: string }, applied: boolean) => void;
+};
+
+type RemoveTagOptions = {
+	onUndo?: () => void;
+	onError?: () => void;
+	undoMessageIds?: Array<string>;
+};
+
+type StoredMessage = { id: string; tags?: Array<string> };
+
+/** The messages of an item in the store, or undefined when some of them are not loaded. */
+const loadedMessagesOf = (
+	kind: TagPillActionsTarget['kind'],
+	id: string
+): Array<StoredMessage> | undefined => {
+	if (kind === 'message') {
+		const message: StoredMessage | undefined = getMessageById(id);
+		return message && [message];
+	}
+	const messageIds = getConversationById(id)?.messageIds ?? [];
+	const messages = getConversationMessages(id);
+	return messageIds.length > 0 && messages.length === messageIds.length ? messages : undefined;
+};
+
+/**
+ * The messages of the target that have the tag: where Undo puts it back. Empty when that is not known
+ * for every item, and Undo then tags the whole target: an item not fully loaded, or with no message
+ * that has the tag (the store is behind the server).
+ */
+export const getMessagesWithTag = (
+	{ kind, ids }: TagPillActionsTarget,
+	tagId: string
+): Array<string> => {
+	const perItem = ids.map(
+		(id) => loadedMessagesOf(kind, id)?.filter((message) => message.tags?.includes(tagId)) ?? []
+	);
+	if (perItem.some((messages) => messages.length === 0)) {
+		return [];
+	}
+	return perItem.flat().map((message) => message.id);
 };
 
 const isFault = (response: unknown): response is ErrorSoapBodyResponse =>
@@ -174,16 +217,41 @@ export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillA
 		[createSnackbar, runTagAction, showError, t, undoRemoval]
 	);
 
-	const toggleTag = useCallback<TagPillActions['toggleTag']>(
-		(tagName, apply) => {
-			succeeded(runTagAction(apply ? 'tag' : '!tag', tagName)).then((ok) => {
+	const applyTag = useCallback<TagPillActions['applyTag']>(
+		(tagName) => {
+			succeeded(runTagAction('tag', tagName)).then((ok) => {
 				if (!ok) {
 					showError();
+					return;
 				}
+				const label = t('snackbar.tag_applied', {
+					tag: tagName,
+					defaultValue: '"{{tag}}" tag applied'
+				});
+				createSnackbar({
+					key: 'tag',
+					replace: true,
+					severity: 'info',
+					label,
+					autoHideTimeout: TIMEOUTS.SNACKBAR_DEFAULT_TIMEOUT,
+					hideButton: true
+				});
+				announce(label);
 			});
 		},
-		[runTagAction, showError]
+		[createSnackbar, runTagAction, showError, t]
 	);
 
-	return useMemo(() => ({ removeTag, toggleTag }), [removeTag, toggleTag]);
+	const toggleMenuTag = useCallback<TagPillActions['toggleMenuTag']>(
+		(tag, applied) =>
+			applied
+				? removeTag(tag.name, { undoMessageIds: getMessagesWithTag({ kind, ids }, tag.id) })
+				: applyTag(tag.name),
+		[applyTag, ids, kind, removeTag]
+	);
+
+	return useMemo(
+		() => ({ removeTag, applyTag, toggleMenuTag }),
+		[applyTag, removeTag, toggleMenuTag]
+	);
 };

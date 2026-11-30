@@ -382,7 +382,8 @@ describe('ReadingPaneTags', () => {
 			expect(screen.getAllByRole('menuitemcheckbox')).toHaveLength(7);
 		});
 
-		test('each check applies at once, the menu stays open and the change is announced', async () => {
+		// The snackbar of each check is what screen readers hear: the menu says nothing of its own.
+		test('each check applies at once, the menu stays open and announces nothing itself', async () => {
 			showFirst(3);
 			const onToggle = vi.fn();
 			const { user } = setup({ menu: { ...menu, onToggle } });
@@ -391,12 +392,11 @@ describe('ReadingPaneTags', () => {
 
 			await user.click(screen.getByRole('menuitemcheckbox', { name: 'Personal' }));
 			expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ name: 'Personal' }), true);
-			expect(screen.getByRole('status')).toHaveTextContent('Personal added');
 
 			await user.click(screen.getByRole('menuitemcheckbox', { name: 'Client' }));
 			expect(onToggle).toHaveBeenCalledWith(client, false);
-			expect(screen.getByRole('status')).toHaveTextContent('Client removed');
 			expect(screen.getByRole('menu')).toBeVisible();
+			expect(screen.queryByRole('status')).not.toBeInTheDocument();
 		});
 
 		test('the arrow keys, Home and End move between its items, as in any menu', async () => {

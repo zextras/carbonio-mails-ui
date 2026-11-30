@@ -8,12 +8,17 @@ import { http, HttpResponse } from 'msw';
 
 import { setupHook } from '@test-setup';
 import { createSoapAPIInterceptor } from '@test-utils/network/msw/create-api-interceptor';
+import { populateConversationInEmailStore } from '__test__/generators/generateConversation';
+import { populateMessagesInEmailStore } from '__test__/generators/generateMessage';
 import { getSetupServer } from '__test__/vitest-setup';
-import { useTagPillActions } from 'hooks/use-tag-pill-actions';
+import { getMessagesWithTag, useTagPillActions } from 'hooks/use-tag-pill-actions';
+import { updateConversations } from 'store/emails/store';
 import { ConvActionRequest } from 'types/soap/conv-action';
 import { MsgActionRequest } from 'types/soap/msg-action';
 
 const MSG_ACTION_URL = '/service/soap/MsgActionRequest';
+const PERSONAL_REMOVED = '"Personal" tag removed';
+const PERSONAL = { id: '1', name: 'Personal' };
 
 describe('useTagPillActions', () => {
 	test('removing a tag from a message sends !tag for that message and offers Undo', async () => {
@@ -204,23 +209,66 @@ describe('useTagPillActions', () => {
 		expect(onError).toHaveBeenCalledTimes(1);
 	});
 
-	test('toggling a tag applies or removes it without a snackbar', async () => {
+	test('a check in a tag menu applies the tag and says so, without Undo, also to screen readers', async () => {
 		const apply = createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
 		const { result } = setupHook(useTagPillActions, {
 			initialProps: [{ kind: 'message', ids: ['10'] }]
 		});
 
-		act(() => result.current.toggleTag('Personal', true));
+		act(() => result.current.toggleMenuTag(PERSONAL, false));
+
 		expect((await apply).action).toEqual(
 			expect.objectContaining({ id: '10', op: 'tag', tn: 'Personal' })
 		);
+		expect(await screen.findByText('"Personal" tag applied')).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: /undo/i })).not.toBeInTheDocument();
+		act(() => {
+			vi.advanceTimersByTime(200);
+		});
+		expect(screen.getByRole('status')).toHaveTextContent(/^"Personal" tag applied$/);
+	});
 
-		const remove = createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
-		act(() => result.current.toggleTag('Personal', false));
-		expect((await remove).action).toEqual(
-			expect.objectContaining({ id: '10', op: '!tag', tn: 'Personal' })
+	test('an uncheck in a tag menu removes the tag with Undo, which tags again only the messages that had it', async () => {
+		await act(() =>
+			populateConversationInEmailStore({
+				conversationParams: { id: '20' },
+				messageGeneratorParams: [
+					{ id: '10', tags: [] },
+					{ id: '11', tags: [PERSONAL.id] }
+				]
+			})
 		);
-		expect(screen.queryByText(/tag (removed|applied)/)).not.toBeInTheDocument();
+		const remove = createSoapAPIInterceptor<ConvActionRequest>('ConvAction');
+		const { result, user } = setupHook(useTagPillActions, {
+			initialProps: [{ kind: 'conversation', ids: ['20'] }]
+		});
+
+		act(() => result.current.toggleMenuTag(PERSONAL, true));
+
+		expect((await remove).action).toEqual(
+			expect.objectContaining({ id: '20', op: '!tag', tn: 'Personal' })
+		);
+		expect(await screen.findByText(PERSONAL_REMOVED)).toBeInTheDocument();
+		const undo = createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+		await user.click(screen.getByRole('button', { name: /undo/i }));
+		expect((await undo).action).toEqual(
+			expect.objectContaining({ id: '11', op: 'tag', tn: 'Personal' })
+		);
+	});
+
+	test('a check replaces the snackbar of the one before', async () => {
+		createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+		const { result } = setupHook(useTagPillActions, {
+			initialProps: [{ kind: 'message', ids: ['10'] }]
+		});
+		act(() => result.current.toggleMenuTag(PERSONAL, true));
+		await screen.findByText(PERSONAL_REMOVED);
+
+		createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+		act(() => result.current.toggleMenuTag({ id: '2', name: 'Client' }, false));
+
+		expect(await screen.findByText('"Client" tag applied')).toBeInTheDocument();
+		await vi.waitFor(() => expect(screen.queryByText(PERSONAL_REMOVED)).not.toBeInTheDocument());
 	});
 
 	test('a toggle the server refuses shows the error', async () => {
@@ -233,8 +281,66 @@ describe('useTagPillActions', () => {
 			initialProps: [{ kind: 'message', ids: ['10'] }]
 		});
 
-		act(() => result.current.toggleTag('Personal', true));
+		act(() => result.current.toggleMenuTag(PERSONAL, false));
 
 		expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+	});
+
+	describe('where Undo puts the tag back', () => {
+		const inStore = (fill: () => void): Promise<void> =>
+			act(async () => {
+				fill();
+			});
+
+		test('the messages of a conversation that have it', async () => {
+			await inStore(() =>
+				populateConversationInEmailStore({
+					conversationParams: { id: '20' },
+					messageGeneratorParams: [
+						{ id: '1', tags: ['1'] },
+						{ id: '2', tags: [] }
+					]
+				})
+			);
+
+			expect(getMessagesWithTag({ kind: 'conversation', ids: ['20'] }, '1')).toEqual(['1']);
+		});
+
+		test('the whole target when a message of the conversation is not loaded', async () => {
+			await inStore(() => {
+				const { conversation } = populateConversationInEmailStore({
+					conversationParams: { id: '20' },
+					messageGeneratorParams: [{ id: '1', tags: ['1'] }]
+				});
+				updateConversations([{ ...conversation, messageIds: ['1', '2'] }]);
+			});
+
+			expect(getMessagesWithTag({ kind: 'conversation', ids: ['20'] }, '1')).toEqual([]);
+		});
+
+		test('the whole target when no loaded message has it', async () => {
+			await inStore(() =>
+				populateConversationInEmailStore({
+					conversationParams: { id: '20' },
+					messageGeneratorParams: [{ id: '1', tags: [] }]
+				})
+			);
+
+			expect(getMessagesWithTag({ kind: 'conversation', ids: ['20'] }, '1')).toEqual([]);
+		});
+
+		test('the selected messages that have it, or the whole target when one is not loaded', async () => {
+			await inStore(() =>
+				populateMessagesInEmailStore({
+					messageGeneratorParams: [
+						{ id: '10', tags: ['1'] },
+						{ id: '11', tags: ['1'] }
+					]
+				})
+			);
+
+			expect(getMessagesWithTag({ kind: 'message', ids: ['10', '11'] }, '1')).toEqual(['10', '11']);
+			expect(getMessagesWithTag({ kind: 'message', ids: ['10', '12'] }, '1')).toEqual([]);
+		});
 	});
 });

@@ -57,6 +57,30 @@ describe('useTagEditing of a conversation', () => {
 		);
 	});
 
+	test('an uncheck in MANAGE TAGS offers Undo, which tags again only the messages that had the tag', async () => {
+		await act(() =>
+			populateConversationInEmailStore({
+				conversationParams: { id: '20' },
+				messageGeneratorParams: [
+					{ id: '1', tags: ['t2'] },
+					{ id: '2', tags: ['t1'] }
+				]
+			})
+		);
+		const removal = createSoapAPIInterceptor<ConvActionRequest>('ConvAction');
+		const { result, user } = setupHook(useTagEditing, {
+			initialProps: [{ kind: 'conversation', id: '20', folderId: FOLDERS.INBOX }]
+		});
+		act(() => result.current.menu?.onToggle(CLIENT, false));
+		await removal;
+		const undoButton = await screen.findByRole('button', { name: /undo/i });
+		const undo = createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+		await user.click(undoButton);
+		expect((await undo).action).toEqual(
+			expect.objectContaining({ id: '1', op: 'tag', tn: 'Client' })
+		);
+	});
+
 	test('in Spam the tags can be neither removed nor managed', () => {
 		const { result } = setupHook(useTagEditing, {
 			initialProps: [{ kind: 'conversation', id: '20', folderId: FOLDERS.SPAM }]

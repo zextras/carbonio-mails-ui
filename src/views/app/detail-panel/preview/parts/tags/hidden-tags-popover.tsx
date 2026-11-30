@@ -10,8 +10,6 @@ import { Button, Divider, Icon, Portal, Text, Tooltip } from '@zextras/carbonio-
 import { TagIcon, TagMark, TagPillItem } from '@zextras/carbonio-ui-commons';
 import { useTranslation } from 'react-i18next';
 
-import { VisuallyHidden } from 'commons/visually-hidden';
-
 /** As in the design: wide enough for most tag names, long ones are truncated. */
 const CARD_WIDTH_PX = 240;
 /** Space between "+N" and the card. */
@@ -208,7 +206,6 @@ export const HiddenTagsPopover = ({
 	const [t] = useTranslation();
 	const cardRef = useRef<HTMLDivElement>(null);
 	const [position, setPosition] = useState<Position | undefined>();
-	const [announcement, setAnnouncement] = useState('');
 
 	useLayoutEffect(() => {
 		const anchor = anchorRef.current;
@@ -322,17 +319,10 @@ export const HiddenTagsPopover = ({
 		[anchorRef, onClose]
 	);
 
+	// The snackbar of the check is what screen readers hear: the menu says nothing of its own.
 	const toggle = useCallback(
-		(tag: TagPillItem) => {
-			const apply = !appliedIds.has(tag.id);
-			menu?.onToggle(tag, apply);
-			setAnnouncement(
-				apply
-					? t('label.tag_added_name', { name: tag.name, defaultValue: '{{name}} added' })
-					: t('label.tag_removed_name', { name: tag.name, defaultValue: '{{name}} removed' })
-			);
-		},
-		[appliedIds, menu, t]
+		(tag: TagPillItem) => menu?.onToggle(tag, !appliedIds.has(tag.id)),
+		[appliedIds, menu]
 	);
 
 	const title = t('label.more_tags', {
@@ -427,7 +417,6 @@ export const HiddenTagsPopover = ({
 						})}
 					</div>
 				)}
-				<VisuallyHidden role="status">{announcement}</VisuallyHidden>
 			</Card>
 		</Portal>
 	);

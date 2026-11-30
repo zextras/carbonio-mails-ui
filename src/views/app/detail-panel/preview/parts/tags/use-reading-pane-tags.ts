@@ -16,9 +16,8 @@ import { useTranslation } from 'react-i18next';
 
 import type { ReadingPaneTagsProps } from './reading-pane-tags';
 import { isSpam } from 'helpers/folders';
-import { useTagPillActions } from 'hooks/use-tag-pill-actions';
+import { getMessagesWithTag, useTagPillActions } from 'hooks/use-tag-pill-actions';
 import { useTagPillItems } from 'hooks/use-tag-pill-items';
-import { getConversationMessages } from 'store/emails/store';
 
 /** A quote inside the quoted tag name of a search, as the search grammar takes it. */
 const ESCAPED_QUOTE = String.raw`\"`;
@@ -50,7 +49,7 @@ export type TagEditing = Pick<
 export const useTagEditing = ({ kind, id, folderId }: TagTarget): TagEditing => {
 	const [t] = useTranslation();
 	const ids = useMemo(() => [id], [id]);
-	const { removeTag, toggleTag } = useTagPillActions({ kind, ids });
+	const { removeTag, toggleMenuTag } = useTagPillActions({ kind, ids });
 	const runSearch = useRunSearchIntegration();
 	const userTags = useTags();
 	const editable = !isSpam(folderId);
@@ -73,20 +72,15 @@ export const useTagEditing = ({ kind, id, folderId }: TagTarget): TagEditing => 
 		[runSearch]
 	);
 
+	// Undo puts the tag back where it was, not on every message of the conversation
 	const onRemove = useCallback<NonNullable<ReadingPaneTagsProps['onRemove']>>(
 		(tag, { onUndo, onError }) =>
 			removeTag(tag.name, {
 				onUndo,
 				onError,
-				// Undo puts the tag back where it was, not on every message of the conversation
-				undoMessageIds:
-					kind === 'conversation'
-						? getConversationMessages(id)
-								.filter((message) => message.tags?.includes(tag.id))
-								.map((message) => message.id)
-						: undefined
+				undoMessageIds: getMessagesWithTag({ kind, ids }, tag.id)
 			}),
-		[id, kind, removeTag]
+		[ids, kind, removeTag]
 	);
 
 	const removeLabel = useCallback(
@@ -107,9 +101,9 @@ export const useTagEditing = ({ kind, id, folderId }: TagTarget): TagEditing => 
 				name: tag.name,
 				color: resolveTagColorHex(tag)
 			})),
-			onToggle: (tag, apply): void => toggleTag(tag.name, apply)
+			onToggle: (tag, apply): void => toggleMenuTag(tag, !apply)
 		}),
-		[toggleTag, userTags]
+		[toggleMenuTag, userTags]
 	);
 
 	return useMemo(
