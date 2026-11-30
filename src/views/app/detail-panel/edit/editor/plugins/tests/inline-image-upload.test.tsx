@@ -16,6 +16,8 @@ import {
 	stubObjectUrls
 } from './inline-image-upload-test-utils';
 import { setupTest, screen, within } from '@test-setup';
+import { useUserSettings } from '@test-utils/carbonio-shell-ui/carbonio-shell-ui';
+import { generateSettings } from '@test-utils/settings/settings-generator';
 import { setupEditorStore } from '__test__/generators/editor-store';
 import { generateNewMessageEditor } from 'store/editor/editor-generators';
 import { useEditorsStore } from 'store/editor/store';
@@ -133,5 +135,42 @@ describe('Inline image upload from the toolbar', () => {
 			expect(within(editorElement).queryByRole('img')).not.toBeInTheDocument();
 		});
 		expect(URL.revokeObjectURL).toHaveBeenCalledWith(PREVIEW_SRC);
+	});
+
+	describe('when the images would exceed the maximum message size', () => {
+		const MAX_MESSAGE_SIZE = 1000;
+
+		beforeEach(() => {
+			useUserSettings.mockReturnValue(
+				generateSettings({ attrs: { zimbraMtaMaxMessageSize: `${MAX_MESSAGE_SIZE}` } })
+			);
+		});
+
+		it('does not upload nor insert the image and tells the user why', async () => {
+			// 800 * 1.33 > 1000
+			const file = new File(['x'.repeat(800)], 'big.png', { type: 'image/png' });
+			const { addInlineAttachments } = mockInlineImageUpload();
+			const { editorId, user } = renderEditor();
+
+			await user.upload(screen.getByTestId(FILE_INPUT_TESTID), file);
+
+			expect(await screen.findByText('error.inline_images_exceed_max_size')).toBeVisible();
+			expect(addInlineAttachments).not.toHaveBeenCalled();
+			const editorElement = screen.getByTestId(EDITOR_TESTID);
+			expect(within(editorElement).queryByRole('img')).not.toBeInTheDocument();
+			expect(richTextOf(editorId)).not.toContain('data-pnsrc');
+		});
+
+		it('still inserts an image that fits', async () => {
+			// 500 * 1.33 < 1000
+			const file = new File(['x'.repeat(500)], 'small.png', { type: 'image/png' });
+			const { addInlineAttachments } = mockInlineImageUpload();
+			const { user } = renderEditor();
+
+			await user.upload(screen.getByTestId(FILE_INPUT_TESTID), file);
+
+			expect(addInlineAttachments).toHaveBeenCalledWith([file], expect.anything());
+			await within(screen.getByTestId(EDITOR_TESTID)).findByRole('img');
+		});
 	});
 });

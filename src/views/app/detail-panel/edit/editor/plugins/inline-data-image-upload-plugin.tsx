@@ -25,6 +25,7 @@ import {
 	getInlineImageFileName,
 	isDataImageUri
 } from 'helpers/inline-images';
+import { useInlineImagesSizeGuard } from 'hooks/use-inline-images-size-guard';
 import { composeCidUrlFromContentId } from 'store/editor/editor-transformations';
 import { useEditorIsDirty } from 'store/editor/hooks/statuses';
 import { useEditorAttachments } from 'store/editor/index';
@@ -130,6 +131,7 @@ export const InlineDataImageUploadPlugin = ({
 }: InlineDataImageUploadPluginProps): null => {
 	const [editor] = useLexicalComposerContext();
 	const { addInlineAttachments } = useEditorAttachments(editorId);
+	const canAddInlineImages = useInlineImagesSizeGuard(editorId);
 	const isDirty = useEditorIsDirty(editorId);
 	const savedAttachments = useEditorsStore((state) => state.editors[editorId]?.savedAttachments);
 
@@ -155,6 +157,16 @@ export const InlineDataImageUploadPlugin = ({
 
 	const upload = useCallback(
 		(files: Array<File>, keys: Array<NodeKey>): void => {
+			// Same limit as the images picked or pasted by the user: the message
+			// would be refused when sent anyway, since the image is part of its body
+			// or of its attachments. The images are dropped, instead of being left as
+			// `data:` URIs, which would only postpone the failure to the send.
+			if (!canAddInlineImages(files)) {
+				editor.update(() => {
+					keys.forEach((key) => $getNodeByKey(key)?.remove());
+				});
+				return;
+			}
 			// The returned unsaved attachments are positional with `files`, and each
 			// already carries the content id the draft save will persist.
 			const unsavedAttachments = addInlineAttachments(files, { saveImmediately: true });
@@ -165,7 +177,7 @@ export const InlineDataImageUploadPlugin = ({
 				}
 			});
 		},
-		[addInlineAttachments]
+		[addInlineAttachments, canAddInlineImages, editor]
 	);
 
 	/** Whether the cid refers to an inline attachment of this very message. */

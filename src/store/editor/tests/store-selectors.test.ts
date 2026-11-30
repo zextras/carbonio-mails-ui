@@ -67,9 +67,18 @@ describe('selectUnsavedAttachmentsSize', () => {
 		size,
 		uploadStatus: status ? { status } : undefined
 	});
+	const buildInlineAttachment = (
+		size: number,
+		contentId: string
+	): MailsEditorV2['unsavedAttachments'][number] => ({
+		...buildAttachment(size),
+		isInline: true,
+		contentId
+	});
+	const textWith = (richText: string): MailsEditorV2['text'] => ({ plainText: '', richText });
 
 	it('returns 0 when there are no unsaved attachments', () => {
-		expect(selectUnsavedAttachmentsSize({ unsavedAttachments: [] })).toBe(0);
+		expect(selectUnsavedAttachmentsSize({ unsavedAttachments: [], text: textWith('') })).toBe(0);
 	});
 
 	it('sums running, completed and status-less attachments', () => {
@@ -79,12 +88,38 @@ describe('selectUnsavedAttachmentsSize', () => {
 			buildAttachment(300)
 		];
 
-		expect(selectUnsavedAttachmentsSize({ unsavedAttachments })).toBe(600);
+		expect(selectUnsavedAttachmentsSize({ unsavedAttachments, text: textWith('') })).toBe(600);
 	});
 
 	it('ignores attachments whose upload was aborted', () => {
 		const unsavedAttachments = [buildAttachment(100, 'completed'), buildAttachment(900, 'aborted')];
 
-		expect(selectUnsavedAttachmentsSize({ unsavedAttachments })).toBe(100);
+		expect(selectUnsavedAttachmentsSize({ unsavedAttachments, text: textWith('') })).toBe(100);
+	});
+
+	it('counts the inline images that are still in the body', () => {
+		const unsavedAttachments = [buildInlineAttachment(500, 'img1@carbonio')];
+
+		expect(
+			selectUnsavedAttachmentsSize({
+				unsavedAttachments,
+				text: textWith('<p><img data-pnsrc="cid:img1@carbonio" /></p>')
+			})
+		).toBe(500);
+	});
+
+	it('ignores the inline images that have been removed from the body, not the standard attachments', () => {
+		const unsavedAttachments = [
+			buildInlineAttachment(500, 'img1@carbonio'),
+			buildInlineAttachment(700, 'img2@carbonio'),
+			buildAttachment(100)
+		];
+
+		expect(
+			selectUnsavedAttachmentsSize({
+				unsavedAttachments,
+				text: textWith('<p><img data-pnsrc="cid:img2@carbonio" /></p>')
+			})
+		).toBe(800);
 	});
 });

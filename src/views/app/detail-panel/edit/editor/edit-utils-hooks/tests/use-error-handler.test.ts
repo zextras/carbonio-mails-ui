@@ -23,6 +23,24 @@ describe('getErrorSnackbarProps', () => {
 		});
 	});
 
+	it('tells the user that the message is too large when the server refuses it for its size', () => {
+		const error = {
+			Fault: {
+				Detail: {
+					Error: {
+						Code: 'mail.MESSAGE_TOO_BIG',
+						a: [{ n: 'maxSize', _content: '10485760' }]
+					}
+				}
+			}
+		};
+		const result = getErrorSnackbarProps(error);
+		expect(result).toEqual({
+			message: 'error.message_too_big',
+			timeout: TIMEOUTS.SNACKBAR_DEFAULT_TIMEOUT
+		});
+	});
+
 	it('returns invalid recipient message and specific timeout for invalid recipient error', () => {
 		const error = {
 			Fault: {

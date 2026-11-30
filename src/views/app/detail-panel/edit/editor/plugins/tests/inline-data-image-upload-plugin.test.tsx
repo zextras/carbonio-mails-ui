@@ -9,6 +9,8 @@ import { act, waitFor } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
 import { setupTest, screen, within } from '@test-setup';
+import { useUserSettings } from '@test-utils/carbonio-shell-ui/carbonio-shell-ui';
+import { generateSettings } from '@test-utils/settings/settings-generator';
 import { setupEditorStore } from '__test__/generators/editor-store';
 import { TIMEOUTS } from 'constants/index';
 import { generateNewMessageEditor } from 'store/editor/editor-generators';
@@ -439,6 +441,58 @@ describe('InlineDataImageUploadPlugin', () => {
 			});
 
 			expect(fetchMock).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe('when the images would exceed the maximum message size', () => {
+		const SNACKBAR_LABEL = 'error.inline_images_exceed_max_size';
+
+		beforeEach(() => {
+			// Any image is bigger than 1 byte once the base64 overhead is counted.
+			useUserSettings.mockReturnValue(
+				generateSettings({ attrs: { zimbraMtaMaxMessageSize: '1' } })
+			);
+		});
+
+		it('drops the data URI image instead of uploading it and tells the user why', async () => {
+			const addInlineAttachments = vi.fn() as unknown as AddInlineAttachments;
+			mockEditorAttachments(addInlineAttachments);
+
+			const editorId = setupEditorWith(
+				`<p><img src="${PNG_DATA_URI}" alt="Inline attachment" /></p>`
+			);
+			const editorElement = screen.getByTestId(EDITOR_TESTID);
+			await within(editorElement).findByRole('img');
+
+			act(() => {
+				useEditorsStore.getState().setIsDirty(editorId, true);
+			});
+
+			expect(await screen.findByText(SNACKBAR_LABEL)).toBeVisible();
+			await waitFor(() => {
+				expect(within(editorElement).queryByRole('img')).not.toBeInTheDocument();
+			});
+			expect(addInlineAttachments).not.toHaveBeenCalled();
+		});
+
+		it('drops the image copied from another message instead of uploading it', async () => {
+			const addInlineAttachments = vi.fn() as unknown as AddInlineAttachments;
+			mockEditorAttachments(addInlineAttachments);
+			mockFetchImage();
+
+			const editorId = setupEditorWith(`<p><img src="${FOREIGN_URL}" alt="Pasted" /></p>`);
+			const editorElement = screen.getByTestId(EDITOR_TESTID);
+			await within(editorElement).findByRole('img');
+
+			act(() => {
+				useEditorsStore.getState().setIsDirty(editorId, true);
+			});
+
+			expect(await screen.findByText(SNACKBAR_LABEL)).toBeVisible();
+			await waitFor(() => {
+				expect(within(editorElement).queryByRole('img')).not.toBeInTheDocument();
+			});
+			expect(addInlineAttachments).not.toHaveBeenCalled();
 		});
 	});
 });

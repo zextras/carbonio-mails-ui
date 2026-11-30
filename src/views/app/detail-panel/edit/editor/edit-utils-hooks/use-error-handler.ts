@@ -44,5 +44,12 @@ export function getErrorSnackbarProps(error: SaveDraftResponse | ErrorSoapBodyRe
 		timeout = TIMEOUTS.INVALID_EMAIL_RECIPIENT_TIMEOUT;
 	}
 
+	if (error?.Fault?.Detail?.Error?.Code === 'mail.MESSAGE_TOO_BIG') {
+		message = t(
+			'error.message_too_big',
+			'The message is too large: it exceeds the maximum allowed size. Remove some attachments or images and try again'
+		);
+	}
+
 	return { message, timeout };
 }

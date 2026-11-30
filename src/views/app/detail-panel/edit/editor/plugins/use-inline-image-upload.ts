@@ -12,6 +12,7 @@ import {
 	type ResolvedInlineImage,
 	type ResolveInlineImages
 } from './image-plugin';
+import { useInlineImagesSizeGuard } from 'hooks/use-inline-images-size-guard';
 import { composeCidUrlFromContentId } from 'store/editor/editor-transformations';
 import { useEditorAttachments } from 'store/editor/index';
 import { MailsEditorV2 } from 'types/editor';
@@ -110,14 +111,21 @@ export function resolveInlineImagesWithPreview(
 
 /**
  * The {@link ResolveInlineImages} implementation of the mail composer: the
- * picked images become inline attachments of the draft.
+ * picked images become inline attachments of the draft. Images that would take
+ * the message over the maximum message size are not uploaded at all.
  */
 export const useInlineImageResolver = (editorId: MailsEditorV2['id']): ResolveInlineImages => {
 	const uploadInlineImages = useInlineImageUpload(editorId);
+	const canAddInlineImages = useInlineImagesSizeGuard(editorId);
 
 	return useCallback<ResolveInlineImages>(
-		(editor, files, onComplete) =>
-			resolveInlineImagesWithPreview(editor, uploadInlineImages, files, onComplete),
-		[uploadInlineImages]
+		(editor, files, onComplete) => {
+			if (!canAddInlineImages(files)) {
+				onComplete([]);
+				return;
+			}
+			resolveInlineImagesWithPreview(editor, uploadInlineImages, files, onComplete);
+		},
+		[canAddInlineImages, uploadInlineImages]
 	);
 };

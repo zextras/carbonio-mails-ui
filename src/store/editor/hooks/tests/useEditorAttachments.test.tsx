@@ -195,6 +195,69 @@ describe('useEditorAttachments', () => {
 				messageId: 'm1'
 			});
 		});
+
+		it('keep only inlineAttachments takes the removed images out of the editor size', () => {
+			const editor = generateNewMessageEditor();
+			editor.size = 10_000;
+			editor.savedAttachments = [
+				{
+					isInline: true,
+					contentId: 'c1',
+					partName: 'p1',
+					filename: 'kept.png',
+					contentType: 'image/png',
+					size: 1000,
+					messageId: 'm1'
+				},
+				{
+					isInline: true,
+					contentId: 'c2',
+					partName: 'p2',
+					filename: 'removed.png',
+					contentType: 'image/png',
+					size: 2000,
+					messageId: 'm1'
+				},
+				{
+					isInline: true,
+					contentId: 'c3',
+					partName: 'p3',
+					filename: 'removed-too.png',
+					contentType: 'image/png',
+					size: 1000,
+					messageId: 'm1'
+				}
+			];
+			useEditorsStore.getState().addEditor(editor.id, editor);
+
+			const { result } = renderHook(() => useEditorAttachments(editor.id));
+			result.current.keepOnlyInlineAttachments(['cid:c1']);
+
+			// (2000 + 1000) * 1.33 = 3990 less than before, the kept image is untouched
+			expect(getEditor({ id: editor.id })?.size).toBe(10_000 - 3990);
+		});
+
+		it('keep only inlineAttachments leaves the editor size alone when no image is removed', () => {
+			const editor = generateNewMessageEditor();
+			editor.size = 10_000;
+			editor.savedAttachments = [
+				{
+					isInline: true,
+					contentId: 'c1',
+					partName: 'p1',
+					filename: 'kept.png',
+					contentType: 'image/png',
+					size: 1000,
+					messageId: 'm1'
+				}
+			];
+			useEditorsStore.getState().addEditor(editor.id, editor);
+
+			const { result } = renderHook(() => useEditorAttachments(editor.id));
+			result.current.keepOnlyInlineAttachments(['cid:c1']);
+
+			expect(getEditor({ id: editor.id })?.size).toBe(10_000);
+		});
 	});
 
 	describe('add standard attachments', () => {
