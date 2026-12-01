@@ -170,38 +170,10 @@ describe('useTagPillActions', () => {
 			expect(screen.queryByText(REMOVED)).not.toBeInTheDocument();
 		});
 
-		test('waits while the pointer is on it, then gives 5 more seconds', async () => {
-			const user = await removeUrgent();
-
-			await user.hover(screen.getByText(REMOVED));
-			advance(10000);
-			expect(screen.getByRole('button', { name: /undo/i })).toBeVisible();
-
-			await user.unhover(screen.getByText(REMOVED));
-			advance(4000);
-			expect(screen.getByText(REMOVED)).toBeInTheDocument();
-			advance(1100);
-			expect(screen.queryByText(REMOVED)).not.toBeInTheDocument();
-		});
-
-		test('waits while UNDO has the focus', async () => {
+		test('shows how long is left with a progress bar', async () => {
 			await removeUrgent();
 
-			act(() => screen.getByRole('button', { name: /undo/i }).focus());
-			advance(10000);
-
-			expect(screen.getByRole('button', { name: /undo/i })).toHaveFocus();
-		});
-
-		test('the pointer leaving does not start the time while UNDO still has the focus', async () => {
-			const user = await removeUrgent();
-
-			await user.hover(screen.getByText(REMOVED));
-			act(() => screen.getByRole('button', { name: /undo/i }).focus());
-			await user.unhover(screen.getByText(REMOVED));
-			advance(10000);
-
-			expect(screen.getByRole('button', { name: /undo/i })).toBeVisible();
+			expect(screen.getByTestId('progress-bar')).toBeInTheDocument();
 		});
 	});
 

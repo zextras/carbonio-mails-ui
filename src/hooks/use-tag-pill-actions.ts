@@ -18,47 +18,8 @@ import { getConversationById, getConversationMessages, getMessageById } from 'st
 /** How long the snackbar of a removed tag offers Undo, as the other snackbars with Undo. */
 const UNDO_SNACKBAR_TIMEOUT = 5000;
 
-/** Each Undo snackbar has its own key: closing one late never closes the one that replaced it. */
+/** Each Undo snackbar has its own key: its progress bar starts again, and an Undo knows if another came. */
 let undoSnackbarCount = 0;
-
-type HoldReason = 'pointer' | 'focus';
-
-/**
- * Calls `onEnd` after `ms`, but not while something holds it (the pointer on the snackbar, the focus
- * in it): released, it starts again from `ms`, so there is always time to reach Undo.
- */
-const holdableTimeout = (
-	ms: number,
-	onEnd: () => void
-): {
-	hold: (reason: HoldReason) => void;
-	release: (reason: HoldReason) => void;
-	cancel: () => void;
-} => {
-	const holds = new Set<HoldReason>();
-	let timeout: ReturnType<typeof setTimeout> | undefined = setTimeout(onEnd, ms);
-	let cancelled = false;
-	const stop = (): void => {
-		clearTimeout(timeout);
-		timeout = undefined;
-	};
-	return {
-		hold: (reason): void => {
-			holds.add(reason);
-			stop();
-		},
-		release: (reason): void => {
-			holds.delete(reason);
-			if (holds.size === 0 && timeout === undefined && !cancelled) {
-				timeout = setTimeout(onEnd, ms);
-			}
-		},
-		cancel: (): void => {
-			cancelled = true;
-			stop();
-		}
-	};
-};
 
 type TagPillActionsTarget = {
 	/** A message: the tag changes on it only. A conversation: on every message of it. */
@@ -210,29 +171,23 @@ export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillA
 					options?.onError?.();
 					return;
 				}
-				// The snackbar's own timer doesn't wait for the pointer or the focus: this one does.
 				undoSnackbarCount += 1;
-				let close = (): void => undefined;
-				const timer = holdableTimeout(UNDO_SNACKBAR_TIMEOUT, () => close());
 				const label = t('snackbar.tag_removed', {
 					tag: tagName,
 					defaultValue: '"{{tag}}" tag removed'
 				});
 				const actionLabel = t('label.undo', 'Undo');
-				close = createSnackbar({
+				createSnackbar({
 					key: `tag-undo-${undoSnackbarCount}`,
 					replace: true,
 					severity: 'info',
 					label,
-					disableAutoHide: true,
+					// The bar shows how long Undo is left
+					autoHideTimeout: UNDO_SNACKBAR_TIMEOUT,
+					progressBar: true,
 					hideButton: false,
 					actionLabel,
-					onMouseEnter: () => timer.hold('pointer'),
-					onMouseLeave: () => timer.release('pointer'),
-					onFocus: () => timer.hold('focus'),
-					onBlur: () => timer.release('focus'),
 					onActionClick: () => {
-						timer.cancel();
 						undoRemoval(tagName, options?.undoMessageIds, options?.onUndo);
 					}
 				});
