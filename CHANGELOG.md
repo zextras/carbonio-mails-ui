@@ -1,3 +1,7 @@
+## <small>1.53.6 (2026-12-01)</small>
+
+* fix(CO-4560): keep the open message when the first reply arrives in a single-message conversation (# ([a30c4e7](https://github.com/zextras/carbonio-mails-ui/commit/a30c4e7)), closes [#1444](https://github.com/zextras/carbonio-mails-ui/issues/1444)
+
 ## <small>1.53.5 (2026-12-01)</small>
 
 * fix(CO-4515): handle search terms made only of special characters and show when a search fails (#146 ([66bd971](https://github.com/zextras/carbonio-mails-ui/commit/66bd971)), closes [#1465](https://github.com/zextras/carbonio-mails-ui/issues/1465)
