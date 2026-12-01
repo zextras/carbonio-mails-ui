@@ -21,7 +21,6 @@ import type { Mock } from 'vitest';
 import { aSuccessfulSaveDraft } from './utils/utils';
 import { TESTID_SELECTORS } from '../../../../../../__test__/constants';
 import { attachmentWords } from '../check-subject-attachment';
-import { FileNode } from '../edit-utils-hooks/use-upload-from-files';
 import { EditView } from '../edit-view';
 import { setupTest, screen, within, UserEvent } from '@test-setup';
 import {
@@ -1261,8 +1260,8 @@ describe('Edit view', () => {
 			expect(textEditor).toBeVisible();
 
 			// Create a file that's just under the limit without conversion
-			// but exceeds it with BASE64 conversion (1.33x)
-			// 8MB * 1.33 = 10.64MB > 10MB limit
+			// but exceeds it with BASE64 conversion (78/57 ≈ 1.37x)
+			// 8MB * 1.37 = 10.95MB > 10MB limit
 			const file = createFileWithSize('borderline.zip', 8000000, 'application/zip');
 
 			// Simulate drag over
@@ -1348,8 +1347,8 @@ describe('Edit view', () => {
 			expect(textEditor).toBeVisible();
 
 			// Create files that stay just under limit with BASE64 conversion
-			// 7.5MB * 1.33 = 9.975MB < 10MB
-			const file = createFileWithSize('just-under.pdf', 7500000, 'application/pdf');
+			// 7.2MB * 1.37 = 9.86MB < 10MB
+			const file = createFileWithSize('just-under.pdf', 7200000, 'application/pdf');
 
 			// Simulate drag over
 			await act(async () => {

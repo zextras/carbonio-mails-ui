@@ -147,7 +147,7 @@ describe('Inline image upload from the toolbar', () => {
 		});
 
 		it('does not upload nor insert the image and tells the user why', async () => {
-			// 800 * 1.33 > 1000
+			// 800 * 1.37 > 1000
 			const file = new File(['x'.repeat(800)], 'big.png', { type: 'image/png' });
 			const { addInlineAttachments } = mockInlineImageUpload();
 			const { editorId, user } = renderEditor();
@@ -162,7 +162,7 @@ describe('Inline image upload from the toolbar', () => {
 		});
 
 		it('still inserts an image that fits', async () => {
-			// 500 * 1.33 < 1000
+			// 500 * 1.37 < 1000
 			const file = new File(['x'.repeat(500)], 'small.png', { type: 'image/png' });
 			const { addInlineAttachments } = mockInlineImageUpload();
 			const { user } = renderEditor();

@@ -5,9 +5,11 @@
  */
 
 /**
- * Conversion rate from bytes to base64 string length.
- * 1 byte ≈ 1.33 base64 characters.
+ * Ratio between the size of a message part encoded in base64 and the size of the file it carries.
+ * The server (like any MTA) encodes 57 bytes into a line of 76 characters plus CRLF, which is 78 bytes:
+ * 78 / 57 ≈ 1.368 (measured on a 405264 bytes attachment: message size / file size = 1.372, the
+ * extra 0.004 being the headers and the body, which are already part of the editor size).
  */
-export const BASE_64_CONVERSION_RATE = 1.33;
+export const BASE_64_CONVERSION_RATE = 78 / 57;
 
 export const EDITOR_ADD_ATTACHMENT_PROVIDER_TYPE = 'mails-editor-add-attachment-provider';

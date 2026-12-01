@@ -13,6 +13,7 @@ import { forEach, reduce, times } from 'lodash';
 import { HttpResponse } from 'msw';
 import type { Mock } from 'vitest';
 
+import { generateMessage } from '../../../../../../../__test__/generators/generateMessage';
 import { setupTest, screen } from '@test-setup';
 import {
 	getIntegratedFunction,
@@ -27,7 +28,6 @@ import { generateNewMessageEditor, generateReplyMsgEditor } from 'store/editor/e
 import { getEditor } from 'store/editor/index';
 import { FileNode } from 'views/app/detail-panel/edit/editor/edit-utils-hooks/use-upload-from-files';
 import { AddAttachmentsDropdown } from 'views/app/detail-panel/edit/editor/parts/add-attachments-dropdown';
-import { generateMessage } from '../../../../../../../__test__/generators/generateMessage';
 
 type FilesUploadResult = { attachmentId: string };
 
@@ -392,8 +392,8 @@ describe('AddAttachmentsDropdown', () => {
 			const fileInput = screen.getByTestId('file-input');
 
 			// Create a file that's just under the limit without conversion
-			// but exceeds it with BASE64 conversion (1.33x)
-			// 8MB * 1.33 = 10.64MB > 10MB limit
+			// but exceeds it with BASE64 conversion (78/57 ≈ 1.37x)
+			// 8MB * 1.37 = 10.95MB > 10MB limit
 			const file = createFileWithSize('borderline.zip', 8000000, 'application/zip');
 
 			const fileList = {

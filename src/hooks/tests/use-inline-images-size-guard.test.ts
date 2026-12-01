@@ -39,7 +39,7 @@ const unsavedAttachment = (
 
 describe('wouldExceedMaxMessageSize', () => {
 	it('lets through images that fit, counting the base64 overhead like the server does', () => {
-		// 7000 * 1.33 = 9310 < 10000
+		// 7000 * 1.37 = 9579 < 10000
 		expect(
 			wouldExceedMaxMessageSize({
 				editor: editorWith({}),
@@ -47,7 +47,7 @@ describe('wouldExceedMaxMessageSize', () => {
 				maxMessageSize: MAX_SIZE
 			})
 		).toBe(false);
-		// 7600 * 1.33 = 10108 > 10000 although the raw size is below the limit
+		// 7600 * 1.37 = 10400 > 10000 although the raw size is below the limit
 		expect(
 			wouldExceedMaxMessageSize({
 				editor: editorWith({}),
@@ -85,11 +85,11 @@ describe('wouldExceedMaxMessageSize', () => {
 		const editor = editorWith({
 			unsavedAttachments: [unsavedAttachment(3000, 'running'), unsavedAttachment(9000, 'aborted')]
 		});
-		// 3000 (running) + 5000 = 8000 * 1.33 > 10000; the aborted 9000 is ignored
+		// 3000 (running) + 5000 = 8000 * 1.37 > 10000; the aborted 9000 is ignored
 		expect(
 			wouldExceedMaxMessageSize({ editor, files: [{ size: 5000 }], maxMessageSize: MAX_SIZE })
 		).toBe(true);
-		// 3000 + 2000 = 5000 * 1.33 < 10000
+		// 3000 + 2000 = 5000 * 1.37 < 10000
 		expect(
 			wouldExceedMaxMessageSize({ editor, files: [{ size: 2000 }], maxMessageSize: MAX_SIZE })
 		).toBe(false);
@@ -98,7 +98,7 @@ describe('wouldExceedMaxMessageSize', () => {
 	it('does not count an image that has been removed from the body, even if it is not saved yet', () => {
 		const unsavedAttachments = [unsavedAttachment(8000, 'completed', 'removed@carbonio')];
 		const files = [{ size: 5000 }];
-		// the image is still in the body: 8000 + 5000 = 13000 * 1.33 > 10000
+		// the image is still in the body: 8000 + 5000 = 13000 * 1.37 > 10000
 		expect(
 			wouldExceedMaxMessageSize({
 				editor: editorWith({
@@ -109,7 +109,7 @@ describe('wouldExceedMaxMessageSize', () => {
 				maxMessageSize: MAX_SIZE
 			})
 		).toBe(true);
-		// once removed, only the new image counts: 5000 * 1.33 < 10000
+		// once removed, only the new image counts: 5000 * 1.37 < 10000
 		expect(
 			wouldExceedMaxMessageSize({
 				editor: editorWith({ unsavedAttachments, richText: '<p></p>' }),

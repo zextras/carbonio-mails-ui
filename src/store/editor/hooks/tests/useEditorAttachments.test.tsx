@@ -18,6 +18,7 @@ import {
 import { getEditor } from 'store/editor/hooks/editors';
 import { SavedAttachment, UnsavedAttachment } from 'types/attachments';
 import { SaveDraftRequest, SaveDraftResponse } from 'types/soap/save-draft';
+import { BASE_64_CONVERSION_RATE } from 'views/app/detail-panel/edit/editor/edit-utils-hooks/constants';
 
 const extractContentIdFromRequest = (request: SaveDraftRequest): string | undefined => {
 	// Magic, trust me
@@ -233,8 +234,10 @@ describe('useEditorAttachments', () => {
 			const { result } = renderHook(() => useEditorAttachments(editor.id));
 			result.current.keepOnlyInlineAttachments(['cid:c1']);
 
-			// (2000 + 1000) * 1.33 = 3990 less than before, the kept image is untouched
-			expect(getEditor({ id: editor.id })?.size).toBe(10_000 - 3990);
+			// the base64 overhead of (2000 + 1000) bytes less than before, the kept image is untouched
+			expect(getEditor({ id: editor.id })?.size).toBeCloseTo(
+				10_000 - 3000 * BASE_64_CONVERSION_RATE
+			);
 		});
 
 		it('keep only inlineAttachments leaves the editor size alone when no image is removed', () => {
@@ -319,8 +322,10 @@ describe('useEditorAttachments', () => {
 			const { result } = renderHook(() => useEditorAttachments(editor.id));
 			result.current.removeSavedAttachment('3');
 
-			// 2000 * 1.33 = 2660 less than before, the other attachment is untouched
-			expect(getEditor({ id: editor.id })?.size).toBe(10_000 - 2660);
+			// the base64 overhead of 2000 bytes less than before, the other attachment is untouched
+			expect(getEditor({ id: editor.id })?.size).toBeCloseTo(
+				10_000 - 2000 * BASE_64_CONVERSION_RATE
+			);
 			expect(getEditor({ id: editor.id })?.savedAttachments).toHaveLength(1);
 		});
 
@@ -354,8 +359,10 @@ describe('useEditorAttachments', () => {
 			const { result } = renderHook(() => useEditorAttachments(editor.id));
 			result.current.removeStandardAttachments();
 
-			// (1000 + 2000) * 1.33 = 3990 less than before, the inline image stays
-			expect(getEditor({ id: editor.id })?.size).toBe(10_000 - 3990);
+			// the base64 overhead of (1000 + 2000) bytes less than before, the inline image stays
+			expect(getEditor({ id: editor.id })?.size).toBeCloseTo(
+				10_000 - 3000 * BASE_64_CONVERSION_RATE
+			);
 			expect(getEditor({ id: editor.id })?.savedAttachments).toHaveLength(1);
 		});
 	});
