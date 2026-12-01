@@ -126,7 +126,6 @@ export const AttachmentPreview: FC<AttachmentCardProps> = ({ editorId, attachmen
 
 	const attachItemColor = useAttachmentIconColor(attachment);
 	const attachmentExtensionColor = useMemo(() => attachItemColor, [attachItemColor]);
-	const isFilesAttachment = 'aid' in attachment && !('uploadId' in attachment);
 
 	const isUploading = useMemo<boolean>(
 		() => isUnsavedAttachment(attachment) && isAttachmentUploading(attachment),
@@ -229,7 +228,7 @@ export const AttachmentPreview: FC<AttachmentCardProps> = ({ editorId, attachmen
 						</Row>
 					</AttachmentHoverBarContainer>
 				</Row>
-				{isSavedAttachment(attachment) && link && !isFilesAttachment && (
+				{isSavedAttachment(attachment) && link && (
 					<>
 						<AttachmentLink
 							rel="noopener"

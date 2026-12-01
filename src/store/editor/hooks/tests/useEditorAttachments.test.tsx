@@ -360,6 +360,33 @@ describe('useEditorAttachments', () => {
 		});
 	});
 
+	describe('remove unsaved attachment', () => {
+		it('removes only the attachment picked from Files which has been asked to be removed', () => {
+			const editor = generateNewMessageEditor();
+			useEditorsStore.getState().addEditor(editor.id, editor);
+			const { result } = renderHook(() => useEditorAttachments(editor.id));
+			const filesAttachment = (
+				attachmentId: string
+			): Parameters<typeof result.current.addUploadedAttachment>[0] => ({
+				attachmentId,
+				fileName: `${attachmentId}.pdf`,
+				contentType: 'application/pdf',
+				size: 100
+			});
+
+			let toRemove: UnsavedAttachment | undefined;
+			act(() => {
+				toRemove = result.current.addUploadedAttachment(filesAttachment('first'));
+				result.current.addUploadedAttachment(filesAttachment('second'));
+			});
+			act(() => result.current.removeUnsavedAttachment(toRemove?.uploadId as string));
+
+			expect(getEditor({ id: editor.id })?.unsavedAttachments.map((att) => att.aid)).toEqual([
+				'second'
+			]);
+		});
+	});
+
 	describe('upload process', () => {
 		it('upload error sets aborted when upload fails', async () => {
 			const editor = generateNewMessageEditor();

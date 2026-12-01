@@ -7,6 +7,7 @@ import { useCallback } from 'react';
 
 import { t } from '@zextras/carbonio-shell-ui';
 import { omit, reject } from 'lodash';
+import { v4 as uuid } from 'uuid';
 
 import {
 	uploadAttachmentsApi,
@@ -266,6 +267,8 @@ export const useEditorAttachments = (editorId: MailsEditorV2['id']): EditorAttac
 			contentType,
 			size,
 			aid: attachmentId,
+			// the attachments are identified by the upload id, also the ones which do not come from an upload
+			uploadId: uuid(),
 			isInline: false,
 			uploadStatus: {
 				status: 'completed',
