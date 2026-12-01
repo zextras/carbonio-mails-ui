@@ -27,7 +27,10 @@ export type SendMessageOptions = {
 };
 
 export type SendMessageResult = {
+	/** Defined when the send started: cancels the countdown */
 	cancel?: () => void;
+	/** Defined when the send was refused because the editor is not ready to be sent */
+	refusedReason?: string;
 };
 
 const waitForDraftSaveComplete = (editorId: MailsEditorV2['id']): Promise<void> =>
@@ -104,8 +107,9 @@ const sendFromEditor = (
 		return {};
 	}
 
-	if (!computeSendAllowedStatus(editorExist).allowed) {
-		return {};
+	const sendAllowedStatus = computeSendAllowedStatus(editorExist);
+	if (!sendAllowedStatus.allowed) {
+		return { refusedReason: sendAllowedStatus.reason };
 	}
 
 	/**

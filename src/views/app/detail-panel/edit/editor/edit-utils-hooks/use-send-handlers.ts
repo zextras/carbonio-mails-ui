@@ -21,6 +21,8 @@ import {
 	useEditorDraftSave,
 	useEditorSend
 } from 'store/editor';
+import { getEditor } from 'store/editor/hooks/editors';
+import { computeDraftSaveAllowedStatus } from 'store/editor/hooks/statuses';
 import { EditViewClosingReasons } from 'types/editor';
 import { SaveDraftResponse } from 'types/soap/save-draft';
 
@@ -115,6 +117,25 @@ export const useSendHandlers = (
 		deleteEditor({ id: editorId });
 	}, [createSnackbar, editorId]);
 
+	const notifyNotSent = useCallback(
+		(reason?: string): void => {
+			createSnackbar({
+				key: `mail-${editorId}`,
+				replace: true,
+				severity: 'error',
+				label: reason
+					? t('messages.snackbar.message_not_sent_reason', {
+							reason,
+							defaultValue: 'The message was not sent: {{reason}}'
+						})
+					: t('messages.snackbar.message_not_sent', 'The message was not sent'),
+				autoHideTimeout: TIMEOUTS.SNACKBAR_DEFAULT_TIMEOUT,
+				hideButton: true
+			});
+		},
+		[createSnackbar, editorId]
+	);
+
 	const onSendClick = useCallback((): void => {
 		const onConfirmCallback = async (): Promise<void> => {
 			// A reply or a forward can be sent without ever being edited, so the
@@ -122,12 +143,18 @@ export const useSendHandlers = (
 			// while the editor is still mounted: it unmounts as soon as the send
 			// countdown starts.
 			await ensureInlineImagesConverted(editorId);
-			sendMessage({
+			const { cancel, refusedReason } = sendMessage({
 				onCountdownTick: onSendCountdownTick,
 				onSendStart,
 				onComplete: onSendComplete,
 				onError: onSendError
 			});
+			// Nothing started (e.g. a draft save began while the confirmation was open):
+			// the composer must stay open, otherwise the message would be lost silently
+			if (!cancel) {
+				notifyNotSent(refusedReason);
+				return;
+			}
 			close(EDIT_VIEW_CLOSING_REASONS.MESSAGE_SENT);
 		};
 		checkSubjectAndAttachment({
@@ -143,6 +170,7 @@ export const useSendHandlers = (
 		createModal,
 		editorId,
 		hasStandardAttachments,
+		notifyNotSent,
 		onSendComplete,
 		onSendCountdownTick,
 		onSendError,
@@ -154,9 +182,23 @@ export const useSendHandlers = (
 		(scheduledTime: number): void => {
 			const onConfirmCallback = async (): Promise<void> => {
 				await ensureInlineImagesConverted(editorId);
+				const editor = getEditor({ id: editorId });
+				if (!editor) {
+					return;
+				}
+				const saveAllowedStatus = computeDraftSaveAllowedStatus(editor);
+				if (!saveAllowedStatus.allowed) {
+					notifyNotSent(saveAllowedStatus.reason);
+					return;
+				}
+
+				const previousAutoSendTime = editor.autoSendTime;
 				setAutoSendTime(scheduledTime);
-				saveDraft();
-				close(EDIT_VIEW_CLOSING_REASONS.MESSAGE_SEND_SCHEDULED);
+				// The composer is closed once the scheduled time is stored in the draft
+				saveDraft({
+					onComplete: () => close(EDIT_VIEW_CLOSING_REASONS.MESSAGE_SEND_SCHEDULED),
+					onError: () => setAutoSendTime(previousAutoSendTime)
+				});
 			};
 			checkSubjectAndAttachment({
 				editorId,
@@ -166,7 +208,16 @@ export const useSendHandlers = (
 				closeModal
 			});
 		},
-		[close, closeModal, createModal, editorId, hasStandardAttachments, saveDraft, setAutoSendTime]
+		[
+			close,
+			closeModal,
+			createModal,
+			editorId,
+			hasStandardAttachments,
+			notifyNotSent,
+			saveDraft,
+			setAutoSendTime
+		]
 	);
 
 	return { onSendClick, onSendLaterClick };
