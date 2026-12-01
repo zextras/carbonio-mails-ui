@@ -99,11 +99,7 @@ export const ConversationListItemCore = ({
 					{renderBadge && (
 						<Row>
 							<Padding right="extrasmall">
-								<ConversationBadge
-									messages={getmsgToDisplayCount()}
-									read={conversation.read}
-									unread={conversation.unreadCount}
-								/>
+								<ConversationBadge conversation={conversation} messages={getmsgToDisplayCount()} />
 							</Padding>
 						</Row>
 					)}
