@@ -39,10 +39,8 @@ const unsavedAttachment: UnsavedAttachment = {
  * The first answer is held until `releaseFirstResponse` is called.
  */
 const setupServer = (): { releaseFirstResponse: () => void; getRequestsCount: () => number } => {
-	let releaseFirstResponse: () => void = () => undefined;
-	const firstResponseGate = new Promise<void>((resolve) => {
-		releaseFirstResponse = resolve;
-	});
+	const { promise: firstResponseGate, resolve: releaseFirstResponse } =
+		Promise.withResolvers<void>();
 	let requestsCount = 0;
 	const message = generateCompleteMessageFromAPI({ id: '123' });
 	message.mp = [{ part: '2', ct: 'image/png', filename: 'old.png', cd: 'attachment' }];
@@ -203,6 +201,44 @@ describe('draft save while the user changes the editor', () => {
 			await waitFor(() => expect(saveStatus(editorId)).toBe('completed'));
 
 			expect(getEditor({ id: editorId })?.isDirty).toBe(false);
+		});
+	});
+
+	describe('while the message is being sent', () => {
+		it('does not save the draft, otherwise it would consume the uploads the send has to attach', async () => {
+			const editorId = setupEditor();
+			const { releaseFirstResponse, getRequestsCount } = setupServer();
+			releaseFirstResponse();
+			useEditorsStore.getState().addUnsavedAttachment(editorId, unsavedAttachment);
+			useEditorsStore
+				.getState()
+				.setSendProcessStatus(editorId, { status: 'running', cancel: vi.fn() });
+			const { result: save } = renderHook(() => useSaveDraftFromEditor(editorId));
+
+			act(() => save.current.immediateSaveDraft());
+			const { promise: pause, resolve: endPause } = Promise.withResolvers<void>();
+			setTimeout(endPause, 300);
+			await pause;
+
+			expect(getRequestsCount()).toBe(0);
+			expect(getEditor({ id: editorId })?.unsavedAttachments).toHaveLength(1);
+		});
+
+		it('saves again when the send has been canceled', async () => {
+			const editorId = setupEditor();
+			const { releaseFirstResponse, getRequestsCount } = setupServer();
+			releaseFirstResponse();
+			useEditorsStore
+				.getState()
+				.setSendProcessStatus(editorId, { status: 'running', cancel: vi.fn() });
+			useEditorsStore
+				.getState()
+				.setSendProcessStatus(editorId, { status: 'aborted', abortReason: 'canceled' });
+			const { result: save } = renderHook(() => useSaveDraftFromEditor(editorId));
+
+			act(() => save.current.immediateSaveDraft());
+
+			await waitFor(() => expect(getRequestsCount()).toBe(1));
 		});
 	});
 });

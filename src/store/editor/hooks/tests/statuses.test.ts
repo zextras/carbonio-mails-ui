@@ -11,6 +11,7 @@ import { setupHook } from '../../../../__test__/test-setup';
 import { generateNewMessageEditor } from '../../editor-generators';
 import { useEditorsStore } from '../../store';
 import {
+	computeDraftSaveAllowedStatus,
 	useEditorIsDirty,
 	useEditorSendAllowedStatus,
 	useEditorSetDirty,
@@ -261,4 +262,30 @@ describe('useEditorSetDirty', () => {
 			expect(updatedResult.current).toBe(true);
 		});
 	});
+});
+
+describe('computeDraftSaveAllowedStatus', () => {
+	it('allows the save of an editor which is not sending', () => {
+		const editor = generateNewMessageEditor();
+
+		expect(computeDraftSaveAllowedStatus(editor).allowed).toBe(true);
+	});
+
+	it('does not allow the save while the message is being sent', () => {
+		const editor = generateNewMessageEditor();
+		editor.sendProcessStatus = { status: 'running', cancel: vi.fn() };
+
+		expect(computeDraftSaveAllowedStatus(editor).allowed).toBe(false);
+	});
+
+	it.each(['aborted', 'completed'] as const)(
+		'allows the save again when the send is %s',
+		(status) => {
+			const editor = generateNewMessageEditor();
+			editor.sendProcessStatus =
+				status === 'aborted' ? { status, abortReason: 'canceled' } : { status };
+
+			expect(computeDraftSaveAllowedStatus(editor).allowed).toBe(true);
+		}
+	);
 });

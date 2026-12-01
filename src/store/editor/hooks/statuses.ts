@@ -32,6 +32,14 @@ export const computeDraftSaveAllowedStatus = (
 		};
 	}
 
+	// A save consumes the uploaded attachments, which the running send still has to attach
+	if (editor.sendProcessStatus?.status === PROCESS_STATUS.RUNNING) {
+		return {
+			allowed: false,
+			reason: t('label.message_send_in_progress', 'Sending message')
+		};
+	}
+
 	if (
 		some(
 			editor.unsavedAttachments,
