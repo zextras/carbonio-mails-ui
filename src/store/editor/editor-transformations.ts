@@ -23,7 +23,8 @@ import {
 	filterSavedInlineAttachment,
 	filterSavedStandardAttachment,
 	filterUnsavedInlineAttachment,
-	filterUnsavedStandardAttachment
+	filterUnsavedStandardAttachment,
+	filterUploadedUnsavedAttachments
 } from 'store/editor/editor-utils';
 import { getCompleteMessageId } from 'store/utils';
 import { SavedAttachment, UnsavedAttachment } from 'types/attachments';
@@ -180,7 +181,9 @@ export const getMP = (editor: MailsEditorV2): SoapEmailMessagePartObj[] => {
 		color: prefs?.zimbraPrefHtmlEditorDefaultFontColor as string
 	};
 
-	const unsavedInlineAttachment = filterUnsavedInlineAttachment(editor.unsavedAttachments);
+	const unsavedInlineAttachment = filterUnsavedInlineAttachment(
+		filterUploadedUnsavedAttachments(editor.unsavedAttachments)
+	);
 	const savedInlineAttachment = filterSavedInlineAttachment(editor.savedAttachments);
 
 	const contentWithCidUrl = {
@@ -343,13 +346,12 @@ export const composeAttachMsgField = (attachments: Array<UnsavedAttachment>): Ar
  * "mp" field
  */
 const composeAttachField = (editor: MailsEditorV2): MailAttachment | null => {
-	const attachAid = composeAttachAidField(
-		filterUnsavedStandardAttachment(editor.unsavedAttachments)
+	const uploadedUnsavedStandardAttachments = filterUnsavedStandardAttachment(
+		filterUploadedUnsavedAttachments(editor.unsavedAttachments)
 	);
+	const attachAid = composeAttachAidField(uploadedUnsavedStandardAttachments);
 	const attachMp = composeAttachMpField(filterSavedStandardAttachment(editor.savedAttachments));
-	const attachMsgs = composeAttachMsgField(
-		filterUnsavedStandardAttachment(editor.unsavedAttachments)
-	);
+	const attachMsgs = composeAttachMsgField(uploadedUnsavedStandardAttachments);
 
 	if (attachAid || attachMp?.length || attachMsgs?.length) {
 		return {

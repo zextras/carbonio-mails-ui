@@ -40,30 +40,6 @@ export const computeDraftSaveAllowedStatus = (
 		};
 	}
 
-	if (
-		some(
-			editor.unsavedAttachments,
-			(unsavedAttachment) => unsavedAttachment.uploadStatus?.status === 'running'
-		)
-	) {
-		return {
-			allowed: false,
-			reason: t('label.attachment_error_status.uploading', 'Attachments are being uploaded')
-		};
-	}
-
-	if (
-		some(
-			editor.unsavedAttachments,
-			(unsavedAttachment) => unsavedAttachment.uploadStatus?.status === 'aborted'
-		)
-	) {
-		return {
-			allowed: false,
-			reason: t('label.attachment_error_status.failed', 'one or more attachments failed to upload')
-		};
-	}
-
 	return { allowed: true };
 };
 

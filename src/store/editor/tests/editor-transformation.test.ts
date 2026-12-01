@@ -4,14 +4,73 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { generateNewMessageEditor } from '../editor-generators';
 import {
 	composeAttachMpField,
 	composeCidUrlFromContentId,
 	convertCidUrlToServiceUrl,
+	createSoapDraftRequestFromEditor,
 	replaceCidUrlWithServiceUrl,
 	replaceServiceUrlWithCidUrl
 } from '../editor-transformations';
-import { SavedAttachment } from 'types/attachments';
+import { SavedAttachment, UnsavedAttachment } from 'types/attachments';
+
+describe('createSoapDraftRequestFromEditor', () => {
+	const generateUnsavedAttachment = (
+		uploadId: string,
+		uploadStatus: UnsavedAttachment['uploadStatus'],
+		isInline = false
+	): UnsavedAttachment => ({
+		uploadId,
+		aid: uploadStatus?.status === 'completed' ? `aid-${uploadId}` : undefined,
+		filename: `${uploadId}.png`,
+		contentType: 'image/png',
+		size: 10,
+		isInline,
+		...(isInline && { contentId: `${uploadId}@carbonio` }),
+		uploadStatus
+	});
+
+	it('leaves out of the attach field the uploads which are running or failed', () => {
+		const editor = generateNewMessageEditor();
+		editor.unsavedAttachments = [
+			generateUnsavedAttachment('done', { status: 'completed' }),
+			generateUnsavedAttachment('running', { status: 'running', progress: 50 }),
+			generateUnsavedAttachment('failed', { status: 'aborted', abortReason: 'network' })
+		];
+
+		const request = createSoapDraftRequestFromEditor(editor);
+
+		expect(request.attach?.aid).toBe('aid-done');
+	});
+
+	it('does not send any attach field when the only attachments are running or failed', () => {
+		const editor = generateNewMessageEditor();
+		editor.unsavedAttachments = [
+			generateUnsavedAttachment('running', { status: 'running', progress: 50 }),
+			generateUnsavedAttachment('failed', { status: 'aborted', abortReason: 'network' })
+		];
+
+		const request = createSoapDraftRequestFromEditor(editor);
+
+		expect(request.attach).toBeUndefined();
+	});
+
+	it('leaves out of the body the inline images which are not uploaded', () => {
+		const editor = generateNewMessageEditor();
+		editor.isRichText = true;
+		editor.text = { plainText: 'Hello', richText: '<p>Hello</p>' };
+		editor.unsavedAttachments = [
+			generateUnsavedAttachment('done', { status: 'completed' }, true),
+			generateUnsavedAttachment('running', { status: 'running', progress: 50 }, true)
+		];
+
+		const request = createSoapDraftRequestFromEditor(editor);
+
+		const related = request.mp?.[0]?.mp?.find((part) => part.ct === 'multipart/related');
+		expect(related?.mp?.flatMap((part) => (part.ci ? [part.ci] : []))).toEqual(['done@carbonio']);
+	});
+});
 
 describe('editor-transformations', () => {
 	describe('composeAttachMpField', () => {

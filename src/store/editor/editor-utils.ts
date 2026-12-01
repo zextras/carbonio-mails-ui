@@ -19,6 +19,19 @@ export const isUnsavedAttachment = (
 export const isAttachmentUploading = (attachment: UnsavedAttachment): boolean =>
 	attachment.uploadStatus?.status === 'running';
 
+/**
+ * Keeps the unsaved attachments that can be part of a request to the server: the ones whose
+ * upload is still running or has failed do not have an upload id (aid) to refer to
+ */
+export const filterUploadedUnsavedAttachments = (
+	attachments: Array<UnsavedAttachment>
+): Array<UnsavedAttachment> =>
+	reject(
+		attachments,
+		(attachment) =>
+			attachment.uploadStatus?.status === 'running' || attachment.uploadStatus?.status === 'aborted'
+	);
+
 export const filterSavedStandardAttachment = (
 	attachments: Array<SavedAttachment>
 ): Array<SavedAttachment> => reject(attachments, 'isInline');

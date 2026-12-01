@@ -14,6 +14,7 @@ import { buildSavedAttachments } from '../../../helpers/attachments';
 import { getComposeErrorSnackbarProps } from '../../../helpers/compose-errors';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
 import { normalizeMailMessageFromSoap } from 'normalizations/normalize-message';
+import { filterUploadedUnsavedAttachments } from 'store/editor/editor-utils';
 import { getEditor } from 'store/editor/hooks/editors';
 import {
 	computeDraftSaveAllowedStatus,
@@ -135,11 +136,12 @@ export const useSaveDraftFromEditor = (
 				return;
 			}
 
-			// What the request covers: anything changed after this point must survive the response
+			// What the request covers: anything changed after this point must survive the response.
+			// The uploads still running or failed are not part of the request: they stay unsaved
 			const requestRevision = editor.revision;
 			const sentAttachments = {
 				savedAttachments: editor.savedAttachments,
-				unsavedAttachments: editor.unsavedAttachments
+				unsavedAttachments: filterUploadedUnsavedAttachments(editor.unsavedAttachments)
 			};
 
 			const runQueuedSave = (previousSaveSucceeded: boolean): void => {

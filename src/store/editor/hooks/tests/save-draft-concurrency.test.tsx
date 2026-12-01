@@ -103,6 +103,35 @@ describe('draft save while the user changes the editor', () => {
 		expect(getEditor({ id: editorId })?.unsavedAttachments[0].uploadId).toBe('u1');
 	});
 
+	it('keeps the uploads which are not part of the request after the save', async () => {
+		const editorId = setupEditor();
+		const { releaseFirstResponse, getRequestsCount } = setupServer();
+		useEditorsStore.getState().addUnsavedAttachment(editorId, unsavedAttachment);
+		useEditorsStore.getState().addUnsavedAttachment(editorId, {
+			...unsavedAttachment,
+			uploadId: 'u2',
+			aid: undefined,
+			uploadStatus: { status: 'running', progress: 10 }
+		});
+		useEditorsStore.getState().addUnsavedAttachment(editorId, {
+			...unsavedAttachment,
+			uploadId: 'u3',
+			aid: undefined,
+			uploadStatus: { status: 'aborted', abortReason: 'network' }
+		});
+		const { result: save } = renderHook(() => useSaveDraftFromEditor(editorId));
+
+		act(() => save.current.immediateSaveDraft());
+		await waitFor(() => expect(getRequestsCount()).toBe(1));
+		releaseFirstResponse();
+		await waitFor(() => expect(saveStatus(editorId)).toBe('completed'));
+
+		expect(getEditor({ id: editorId })?.unsavedAttachments.map((att) => att.uploadId)).toEqual([
+			'u2',
+			'u3'
+		]);
+	});
+
 	it('turns the uploads sent with the request into saved attachments', async () => {
 		const editorId = setupEditor();
 		const { releaseFirstResponse, getRequestsCount } = setupServer();

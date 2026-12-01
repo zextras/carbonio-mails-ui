@@ -12,6 +12,7 @@ import { generateNewMessageEditor } from '../../editor-generators';
 import { useEditorsStore } from '../../store';
 import {
 	computeDraftSaveAllowedStatus,
+	computeSendAllowedStatus,
 	useEditorIsDirty,
 	useEditorSendAllowedStatus,
 	useEditorSetDirty,
@@ -288,4 +289,51 @@ describe('computeDraftSaveAllowedStatus', () => {
 			expect(computeDraftSaveAllowedStatus(editor).allowed).toBe(true);
 		}
 	);
+
+	it.each([
+		['running', { status: 'running', progress: 10 }],
+		['aborted', { status: 'aborted', abortReason: 'network' }]
+	] as const)('allows the save while an upload is %s', (_name, uploadStatus) => {
+		const editor = generateNewMessageEditor();
+		editor.unsavedAttachments = [
+			{
+				uploadId: 'u1',
+				filename: 'a.txt',
+				contentType: 'text/plain',
+				size: 1,
+				isInline: false,
+				uploadStatus
+			}
+		];
+
+		expect(computeDraftSaveAllowedStatus(editor).allowed).toBe(true);
+	});
+
+	it.each([
+		['running', { status: 'running', progress: 10 }, 'label.attachment_error_status.uploading'],
+		[
+			'aborted',
+			{ status: 'aborted', abortReason: 'network' },
+			'label.attachment_error_status.failed'
+		]
+	] as const)('does not allow the send while an upload is %s', (_name, uploadStatus, reason) => {
+		const editor = generateNewMessageEditor();
+		editor.recipients = {
+			to: [{ type: ParticipantRole.TO, address: 'to@demo.com' }],
+			cc: [],
+			bcc: []
+		};
+		editor.unsavedAttachments = [
+			{
+				uploadId: 'u1',
+				filename: 'a.txt',
+				contentType: 'text/plain',
+				size: 1,
+				isInline: false,
+				uploadStatus
+			}
+		];
+
+		expect(computeSendAllowedStatus(editor)).toEqual({ allowed: false, reason });
+	});
 });
