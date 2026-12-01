@@ -8,7 +8,7 @@ import React, { useMemo } from 'react';
 
 import { Container, Icon, Padding, Row, Text, Tooltip } from '@zextras/carbonio-design-system';
 import { t, useUserAccounts } from '@zextras/carbonio-shell-ui';
-import { TAG_PILLS_CHILD_ROW_MAX_BUDGET, useFolder } from '@zextras/carbonio-ui-commons';
+import { useFolder } from '@zextras/carbonio-ui-commons';
 import { find, noop } from 'lodash';
 import moment from 'moment/moment';
 
@@ -123,11 +123,7 @@ export const MessageListItemCore = ({
 			>
 				<Container orientation="horizontal" height="fit" width="fill">
 					{isConvChildren ? (
-						<LineWithTags
-							tagIds={message.tags}
-							folderIds={folderIds}
-							maxBudget={TAG_PILLS_CHILD_ROW_MAX_BUDGET}
-						>
+						<LineWithTags tagIds={message.tags} folderIds={folderIds}>
 							<ParticipantsString item={message} />
 						</LineWithTags>
 					) : (
