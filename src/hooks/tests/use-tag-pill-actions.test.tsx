@@ -119,14 +119,13 @@ describe('useTagPillActions', () => {
 				vi.advanceTimersByTime(ms);
 			});
 		};
-		const removeUrgent = async (): Promise<ReturnType<typeof setupHook>['user']> => {
+		const removeUrgent = async (): Promise<void> => {
 			createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
-			const { result, user } = setupHook(useTagPillActions, {
+			const { result } = setupHook(useTagPillActions, {
 				initialProps: [{ kind: 'message', ids: ['10'] }]
 			});
 			act(() => result.current.removeTag('Urgent'));
 			await screen.findByText(REMOVED);
-			return user;
 		};
 
 		test('is read by screen readers, with its UNDO', async () => {
@@ -165,7 +164,9 @@ describe('useTagPillActions', () => {
 		test('goes after 5 seconds', async () => {
 			await removeUrgent();
 
-			advance(5100);
+			advance(4900);
+			expect(screen.getByText(REMOVED)).toBeInTheDocument();
+			advance(200);
 
 			expect(screen.queryByText(REMOVED)).not.toBeInTheDocument();
 		});
