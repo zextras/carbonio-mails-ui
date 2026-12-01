@@ -284,6 +284,6 @@ describe('ConversationListItemCore', () => {
 			/>
 		);
 
-		expect(await screen.findByTestId('tag-dot')).toHaveStyle({ 'background-color': '#abcdef' });
+		expect(await screen.findByTestId('icon: Tag')).toHaveStyle({ color: '#abcdef' });
 	});
 });
