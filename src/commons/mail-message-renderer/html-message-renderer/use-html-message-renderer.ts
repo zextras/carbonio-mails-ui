@@ -12,6 +12,7 @@ import { filter, forEach, isArray, some } from 'lodash';
 
 import { getFlattenedAttachmentParts } from '../../../helpers/attachments';
 import { getNoIdentityPlaceholder } from '../../../helpers/identities';
+import { serializeWithInertForms } from '../../../helpers/inert-forms';
 import { getFullMessageEmailStoreAction } from '../../../store/emails/actions/get-message';
 import {
 	getOriginalHtmlContent,
@@ -193,7 +194,9 @@ const useProcessedContent = (
 		});
 
 		return {
-			processedContent: decodeSurrogatePairs(htmlDoc.documentElement.outerHTML),
+			processedContent: decodeSurrogatePairs(
+				serializeWithInertForms(htmlDoc.documentElement, 'outerHTML')
+			),
 			hasExternalImages: hasExtImages
 		};
 	}, [contentToDisplay, attachments, showExternalImages, messageId]);
