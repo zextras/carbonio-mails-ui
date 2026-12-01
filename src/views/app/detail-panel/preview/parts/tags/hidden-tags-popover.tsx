@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 
 import styled from '@emotion/styled';
 import { Button, Divider, Icon, Portal, Text, Tooltip } from '@zextras/carbonio-design-system';
-import { TagDot, TagPillItem } from '@zextras/carbonio-ui-commons';
+import { TagIcon, TagPillItem } from '@zextras/carbonio-ui-commons';
 import { useTranslation } from 'react-i18next';
 
 import { VisuallyHidden } from 'commons/visually-hidden';
@@ -302,7 +302,7 @@ export const HiddenTagsPopover = ({
 								{tag.shared ? (
 									<Icon icon="PeopleOutline" size="small" color="text" />
 								) : (
-									tag.color && <TagDot color={tag.color} />
+									tag.color && <TagIcon color={tag.color} size="medium" />
 								)}
 								<Tooltip
 									label={tag.tooltip ?? tag.name}
@@ -360,7 +360,7 @@ export const HiddenTagsPopover = ({
 										color={checked ? 'primary' : 'text'}
 									/>
 									<Text overflow="ellipsis">{tag.name}</Text>
-									{tag.color && <TagDot color={tag.color} />}
+									{tag.color && <TagIcon color={tag.color} size="medium" />}
 								</MenuItem>
 							);
 						})}
