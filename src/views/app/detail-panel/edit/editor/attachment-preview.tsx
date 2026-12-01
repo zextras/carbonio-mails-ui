@@ -163,16 +163,13 @@ export const AttachmentPreview: FC<AttachmentCardProps> = ({ editorId, attachmen
 				mainAlignment="flex-start"
 				crossAlignment={'center'}
 				height="fit"
-				background={isUnsavedAttachment(attachment) ? 'gray5' : 'gray3'}
+				background={'gray3'}
 				data-testid={`attachment-container-${attachment.filename}`}
-				$hoverBarDisabled={isUploading || isUnsavedAttachment(attachment)}
+				$hoverBarDisabled={isUploading}
 			>
 				<Tooltip
-					label={
-						isUnsavedAttachment(attachment)
-							? t('action.save_to_preview', 'Save to preview')
-							: t('action.preview', 'Click to preview')
-					}
+					label={t('action.preview', 'Click to preview')}
+					disabled={isUnsavedAttachment(attachment)}
 				>
 					<Row
 						padding={{ all: 'small' }}
@@ -185,15 +182,12 @@ export const AttachmentPreview: FC<AttachmentCardProps> = ({ editorId, attachmen
 						}}
 						takeAvailableSpace
 					>
-						<AttachmentExtension
-							$background={attachmentExtensionColor}
-							disabled={isUnsavedAttachment(attachment)}
-						>
+						<AttachmentExtension $background={attachmentExtensionColor}>
 							{attachmentExtensionContent}
 						</AttachmentExtension>
 						<Row orientation="vertical" crossAlignment="flex-start" takeAvailableSpace>
 							<Padding style={{ width: '100%' }} bottom="extrasmall">
-								<Text size={'small'} disabled={isUnsavedAttachment(attachment)}>
+								<Text size={'small'}>
 									{attachment.filename ||
 										t('label.attachement_unknown', {
 											mimeType: attachment?.contentType,
@@ -201,7 +195,7 @@ export const AttachmentPreview: FC<AttachmentCardProps> = ({ editorId, attachmen
 										})}
 								</Text>
 							</Padding>
-							<Text color="gray1" size={'small'} disabled={isUnsavedAttachment(attachment)}>
+							<Text color="gray1" size={'small'}>
 								{sizeLabel}
 							</Text>
 						</Row>
