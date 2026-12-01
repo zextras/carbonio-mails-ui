@@ -1,3 +1,10 @@
+## <small>1.53.5 (2026-12-01)</small>
+
+* fix(CO-4515): handle search terms made only of special characters and show when a search fails (#146 ([66bd971](https://github.com/zextras/carbonio-mails-ui/commit/66bd971)), closes [#1465](https://github.com/zextras/carbonio-mails-ui/issues/1465)
+* chore(deps): update babel (#1460) ([21bed57](https://github.com/zextras/carbonio-mails-ui/commit/21bed57)), closes [#1460](https://github.com/zextras/carbonio-mails-ui/issues/1460)
+* chore(deps): update dependency @testing-library/user-event to v14.6.13 (#1462) ([82f51d3](https://github.com/zextras/carbonio-mails-ui/commit/82f51d3)), closes [#1462](https://github.com/zextras/carbonio-mails-ui/issues/1462)
+* chore(deps): update dependency zextras/jenkins-lib-common to v5.5.5 (#1466) ([3238c4d](https://github.com/zextras/carbonio-mails-ui/commit/3238c4d)), closes [#1466](https://github.com/zextras/carbonio-mails-ui/issues/1466)
+
 ## <small>1.53.4 (2026-11-26)</small>
 
 * fix(CO-4816): download attachments instead of opening them inline on the app origin (#1455) ([71a20da](https://github.com/zextras/carbonio-mails-ui/commit/71a20da)), closes [#1455](https://github.com/zextras/carbonio-mails-ui/issues/1455)
