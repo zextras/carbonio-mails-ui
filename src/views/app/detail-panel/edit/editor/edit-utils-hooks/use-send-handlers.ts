@@ -88,7 +88,11 @@ export const useSendHandlers = (
 
 	const onSendError = useCallback(
 		(error: SaveDraftResponse | ErrorSoapBodyResponse): void => {
-			const { message, timeout } = getComposeErrorSnackbarProps(error, t);
+			const { message, timeout } = getComposeErrorSnackbarProps(
+				error,
+				t,
+				getEditor({ id: editorId })?.unsavedAttachments
+			);
 			createSnackbar({
 				key: `mail-${editorId}`,
 				replace: true,

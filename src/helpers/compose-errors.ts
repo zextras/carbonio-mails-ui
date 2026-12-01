@@ -9,11 +9,14 @@ import type { TFunction } from 'i18next';
 import { FilesUploadError } from 'api/errors/files-upload-error';
 import { TIMEOUTS } from 'constants/index';
 import { withItalianFallback } from 'helpers/compose-errors-italian';
+import { UnsavedAttachment } from 'types/attachments';
 
 export type SnackbarErrorProps = {
 	message: string;
 	timeout: number;
 };
+
+export type ComposeErrorAttachments = Array<Pick<UnsavedAttachment, 'aid' | 'filename'>>;
 
 type FaultArgument = { n?: string; _content?: string };
 
@@ -108,7 +111,11 @@ const getServiceFailureMessage = (reason: string, t: TFunction): string | undefi
 	return undefined;
 };
 
-const getFaultMessage = (error: unknown, t: TFunction): string | undefined => {
+const getFaultMessage = (
+	error: unknown,
+	t: TFunction,
+	attachments: ComposeErrorAttachments
+): string | undefined => {
 	const fault = (error as FaultResponse | undefined)?.Fault;
 	const code = fault?.Detail?.Error?.Code;
 	const reason = fault?.Reason?.Text ?? '';
@@ -129,11 +136,25 @@ const getFaultMessage = (error: unknown, t: TFunction): string | undefined => {
 				'error.mail_server_unreachable',
 				'The mail server is temporarily unreachable. Please try again in a few moments'
 			);
-		case 'mail.NO_SUCH_UPLOAD':
-			return t(
-				'error.attachment_expired',
-				'An attachment is no longer available on the server. Remove it and attach it again'
-			);
+		case 'mail.NO_SUCH_UPLOAD': {
+			// The fault only carries the id of the upload (the aid of the attachment), not its name
+			const uploadId = fault?.Detail?.Error?.a?.find(
+				(argument) => argument?.n === 'uploadId'
+			)?._content;
+			const name = uploadId
+				? attachments.find((attachment) => attachment.aid === uploadId)?.filename
+				: undefined;
+			return name
+				? t('error.attachment_expired_named', {
+						defaultValue:
+							'The attachment "{{name}}" is no longer available on the server. Remove it and attach it again',
+						name
+					})
+				: t(
+						'error.attachment_expired',
+						'An attachment is no longer available on the server. Remove it and attach it again'
+					);
+		}
 		case 'mail.UPLOAD_REJECTED': {
 			const name = fault?.Detail?.Error?.a?.find((argument) => argument?.n === 'name')?._content;
 			return name
@@ -228,10 +249,14 @@ const getThrownErrorMessage = (error: unknown, t: TFunction): string | undefined
  *
  * @param error either the response of the server, which contains a SOAP fault, or
  * the error thrown by the request (network failure, response which is not valid JSON)
+ * @param translate
+ * @param attachments the unsaved attachments of the editor: the faults which refer to an
+ * upload by its id are explained with the name of the file
  */
 export function getComposeErrorSnackbarProps(
 	error: unknown,
-	translate: TFunction
+	translate: TFunction,
+	attachments: ComposeErrorAttachments = []
 ): SnackbarErrorProps {
 	const t = withItalianFallback(translate);
 	const fault = (error as FaultResponse | undefined)?.Fault;
@@ -269,7 +294,7 @@ export function getComposeErrorSnackbarProps(
 		};
 	}
 
-	const message = code ? getFaultMessage(error, t) : getThrownErrorMessage(error, t);
+	const message = code ? getFaultMessage(error, t, attachments) : getThrownErrorMessage(error, t);
 	if (message) {
 		return { message, timeout: TIMEOUTS.COMPOSE_ERROR_TIMEOUT };
 	}

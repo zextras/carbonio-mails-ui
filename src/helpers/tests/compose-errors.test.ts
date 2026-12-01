@@ -123,6 +123,37 @@ describe('getComposeErrorSnackbarProps', () => {
 			});
 		});
 
+		describe('expired upload', () => {
+			const attachments = [
+				{ aid: 'server:aid-1', filename: 'report.pdf' },
+				{ aid: 'server:aid-2', filename: 'photo.png' }
+			];
+
+			it('names the attachment whose upload the server did not find', () => {
+				composeErrors.getComposeErrorSnackbarProps(
+					fault('mail.NO_SUCH_UPLOAD', 'upload not found: server:aid-2', [
+						{ n: 'uploadId', _content: 'server:aid-2' }
+					]),
+					translate,
+					attachments
+				);
+				expect(t).toHaveBeenCalledWith('error.attachment_expired_named', {
+					defaultValue:
+						'The attachment "{{name}}" is no longer available on the server. Remove it and attach it again',
+					name: 'photo.png'
+				});
+			});
+
+			it('keeps the generic message when the upload does not belong to a known attachment', () => {
+				const result = composeErrors.getComposeErrorSnackbarProps(
+					fault('mail.NO_SUCH_UPLOAD', '', [{ n: 'uploadId', _content: 'server:other' }]),
+					translate,
+					attachments
+				);
+				expect(result.message).toBe('error.attachment_expired');
+			});
+		});
+
 		it('keeps the generic message for a fault it does not know', () => {
 			expect(getComposeErrorSnackbarProps(fault('some.other.error'))).toEqual({
 				message: 'label.error_try_again',

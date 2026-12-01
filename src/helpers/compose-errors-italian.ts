@@ -46,6 +46,8 @@ const ITALIAN_ERROR_MESSAGES: Record<string, string | { one: string; other: stri
 		'Questo messaggio non può più essere modificato: probabilmente è già stato inviato',
 	'error.attachment_expired':
 		'Un allegato non è più disponibile sul server. Rimuovilo e aggiungilo di nuovo',
+	'error.attachment_expired_named':
+		'L\'allegato "{{name}}" non è più disponibile sul server. Rimuovilo e aggiungilo di nuovo',
 	'error.attachment_part_not_found': 'Un allegato non è più disponibile nel messaggio originale',
 	'error.attachment_rejected': 'Un allegato è stato rifiutato dal controllo di sicurezza',
 	'error.attachment_rejected_named':

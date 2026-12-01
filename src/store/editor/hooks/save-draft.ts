@@ -165,7 +165,11 @@ export const useSaveDraftFromEditor = (
 					abortReason
 				});
 
-				const { message, timeout } = getComposeErrorSnackbarProps(error, t);
+				const { message, timeout } = getComposeErrorSnackbarProps(
+					error,
+					t,
+					editor.unsavedAttachments
+				);
 				createSnackbar({
 					key: `save-draft`,
 					replace: true,
