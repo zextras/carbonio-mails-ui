@@ -306,6 +306,60 @@ describe('useEditorAttachments', () => {
 		});
 	});
 
+	describe('remove saved attachment', () => {
+		it('takes the removed attachment out of the editor size', () => {
+			const editor = generateNewMessageEditor();
+			editor.size = 10_000;
+			editor.savedAttachments = [
+				generateSavedStandardAttachment({ partName: '2', size: 1000 }),
+				generateSavedStandardAttachment({ partName: '3', size: 2000 })
+			];
+			useEditorsStore.getState().addEditor(editor.id, editor);
+
+			const { result } = renderHook(() => useEditorAttachments(editor.id));
+			result.current.removeSavedAttachment('3');
+
+			// 2000 * 1.33 = 2660 less than before, the other attachment is untouched
+			expect(getEditor({ id: editor.id })?.size).toBe(10_000 - 2660);
+			expect(getEditor({ id: editor.id })?.savedAttachments).toHaveLength(1);
+		});
+
+		it('never lets the editor size go below zero', () => {
+			const editor = generateNewMessageEditor();
+			editor.size = 100;
+			editor.savedAttachments = [generateSavedStandardAttachment({ partName: '2', size: 1000 })];
+			useEditorsStore.getState().addEditor(editor.id, editor);
+
+			const { result } = renderHook(() => useEditorAttachments(editor.id));
+			result.current.removeSavedAttachment('2');
+
+			expect(getEditor({ id: editor.id })?.size).toBe(0);
+		});
+
+		it('remove all standard attachments takes the saved ones out of the editor size, not the inline images', () => {
+			const editor = generateNewMessageEditor();
+			editor.size = 10_000;
+			editor.savedAttachments = [
+				generateSavedStandardAttachment({ partName: '2', size: 1000 }),
+				generateSavedStandardAttachment({ partName: '3', size: 2000 }),
+				generateSavedStandardAttachment({
+					partName: '4',
+					size: 5000,
+					isInline: true,
+					contentId: 'c1'
+				})
+			];
+			useEditorsStore.getState().addEditor(editor.id, editor);
+
+			const { result } = renderHook(() => useEditorAttachments(editor.id));
+			result.current.removeStandardAttachments();
+
+			// (1000 + 2000) * 1.33 = 3990 less than before, the inline image stays
+			expect(getEditor({ id: editor.id })?.size).toBe(10_000 - 3990);
+			expect(getEditor({ id: editor.id })?.savedAttachments).toHaveLength(1);
+		});
+	});
+
 	describe('upload process', () => {
 		it('upload error sets aborted when upload fails', async () => {
 			const editor = generateNewMessageEditor();

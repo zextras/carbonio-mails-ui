@@ -19,6 +19,7 @@ import { getUploadErrorMessage, UploadErrorInfo } from 'helpers/compose-errors';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
 import { composeCidUrlFromContentId } from 'store/editor/editor-transformations';
 import {
+	filterSavedStandardAttachment,
 	filterUnsavedAttachmentsByUploadId,
 	getSavedInlineAttachmentsByContentId
 } from 'store/editor/editor-utils';
@@ -26,7 +27,11 @@ import { getEditor } from 'store/editor/hooks/editors';
 import { SaveDraftOptions, useSaveDraftFromEditor } from 'store/editor/hooks/save-draft';
 import { useEditorSetDirty } from 'store/editor/hooks/statuses';
 import { useEditorsStore } from 'store/editor/store';
-import { AttachmentUploadProcessStatus, UnsavedAttachment } from 'types/attachments';
+import {
+	AttachmentUploadProcessStatus,
+	SavedAttachment,
+	UnsavedAttachment
+} from 'types/attachments';
 import { MailsEditorV2 } from 'types/editor';
 import { BASE_64_CONVERSION_RATE } from 'views/app/detail-panel/edit/editor/edit-utils-hooks/constants';
 
@@ -44,6 +49,23 @@ const useNotifyUploadError = (): ((file: File, info?: UploadErrorInfo) => void) 
 		},
 		[createSnackbar]
 	);
+};
+
+/**
+ * `editor.size` is the size of the last saved draft and is refreshed only by the next
+ * save: until then, take away the saved attachments that are no longer part of the
+ * message, otherwise they would still count towards the size limit.
+ */
+const takeOutOfEditorSize = (
+	editorId: MailsEditorV2['id'],
+	removedAttachments: Array<SavedAttachment>
+): void => {
+	if (removedAttachments.length === 0) return;
+	const editor = getEditor({ id: editorId });
+	if (!editor) return;
+	const removedSize =
+		removedAttachments.reduce((acc, att) => acc + att.size, 0) * BASE_64_CONVERSION_RATE;
+	useEditorsStore.getState().setSize(editorId, Math.max(0, editor.size - removedSize));
 };
 
 type EditorAttachmentHook = {
@@ -330,12 +352,7 @@ export const useEditorAttachments = (editorId: MailsEditorV2['id']): EditorAttac
 		unusedInlineAttachments.forEach((att) => {
 			useEditorsStore.getState().removeSavedAttachment(editorId, att.partName);
 		});
-		// `editor.size` is the size of the last saved draft and is refreshed only by
-		// the next save: until then, take away the images that are no longer part
-		// of the message, otherwise they would still count towards the size limit.
-		const removedSize =
-			unusedInlineAttachments.reduce((acc, att) => acc + att.size, 0) * BASE_64_CONVERSION_RATE;
-		useEditorsStore.getState().setSize(editorId, Math.max(0, editor.size - removedSize));
+		takeOutOfEditorSize(editorId, unusedInlineAttachments);
 	};
 	return {
 		hasStandardAttachments: unsavedStandardAttachments.length + savedStandardAttachments.length > 0,
@@ -348,12 +365,20 @@ export const useEditorAttachments = (editorId: MailsEditorV2['id']): EditorAttac
 		},
 
 		removeSavedAttachment: (partName: string): void => {
+			const removedAttachment = getEditor({ id: editorId })?.savedAttachments.find(
+				(att) => att.partName === partName
+			);
 			removeSavedAttachmentsInvoker(editorId, partName);
+			takeOutOfEditorSize(editorId, removedAttachment ? [removedAttachment] : []);
 			setDirty();
 			debouncedSaveDraft();
 		},
 		removeStandardAttachments: (): void => {
+			const removedAttachments = filterSavedStandardAttachment(
+				getEditor({ id: editorId })?.savedAttachments ?? []
+			);
 			removeStandardAttachmentsInvoker(editorId);
+			takeOutOfEditorSize(editorId, removedAttachments);
 			setDirty();
 			debouncedSaveDraft();
 		},
