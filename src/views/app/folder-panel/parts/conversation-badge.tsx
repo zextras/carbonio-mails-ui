@@ -9,13 +9,13 @@ import { useTranslation } from 'react-i18next';
 
 import { ItemBadge } from './item-badge';
 import { VisuallyHidden } from 'commons/visually-hidden';
+import { NormalizedConversation } from 'types/conversations';
 
 type ConversationBadgeProps = {
+	/** Its `unreadCount` is unknown until the server sends it. */
+	conversation: Pick<NormalizedConversation, 'read' | 'unreadCount'>;
 	/** Messages of the conversation: the number shown. */
 	messages: number;
-	read: boolean | undefined;
-	/** Unread messages, as the server counts them; unknown until it sends them. */
-	unread: number | undefined;
 };
 
 /**
@@ -23,9 +23,8 @@ type ConversationBadgeProps = {
  * unread. Screen readers get what the number and the colour mean ("3 messages, 1 unread").
  */
 export const ConversationBadge = ({
-	messages,
-	read,
-	unread
+	conversation: { read, unreadCount: unread },
+	messages
 }: Readonly<ConversationBadgeProps>): React.JSX.Element => {
 	const [t] = useTranslation();
 	const label = useMemo(() => {

@@ -303,7 +303,7 @@ export const HiddenTagsPopover = ({
 			const tabbables = Array.from(card.querySelectorAll<HTMLElement>(TABBABLE));
 			// Nothing to tab to: the card itself is both ends
 			const first = tabbables[0] ?? card;
-			const last = tabbables[tabbables.length - 1] ?? card;
+			const last = tabbables.at(-1) ?? card;
 			// The card is in a portal at the end of the page: Tab out of it goes on from "+N".
 			if (event.shiftKey && document.activeElement === first) {
 				event.preventDefault();

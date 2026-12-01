@@ -107,9 +107,8 @@ export const SearchConversationListItemCore = ({
 						<Row>
 							<Padding right="extrasmall">
 								<ConversationBadge
+									conversation={conversation}
 									messages={badgeTotalConversationMessages()}
-									read={conversation.read}
-									unread={conversation.unreadCount}
 								/>
 							</Padding>
 						</Row>

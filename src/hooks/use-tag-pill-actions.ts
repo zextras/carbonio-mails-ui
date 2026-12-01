@@ -165,48 +165,52 @@ export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillA
 
 	const removeTag = useCallback<TagPillActions['removeTag']>(
 		(tagName, options) => {
-			succeeded(runTagAction('!tag', tagName)).then((ok) => {
-				if (!ok) {
-					showError();
-					options?.onError?.();
-					return;
-				}
-				undoSnackbarCount += 1;
-				const label = t('snackbar.tag_removed', {
-					tag: tagName,
-					defaultValue: '"{{tag}}" tag removed'
-				});
-				const actionLabel = t('label.undo', 'Undo');
-				createSnackbar({
-					key: `tag-undo-${undoSnackbarCount}`,
-					replace: true,
-					severity: 'info',
-					label,
-					// The bar shows how long Undo is left
-					autoHideTimeout: UNDO_SNACKBAR_TIMEOUT,
-					progressBar: true,
-					hideButton: false,
-					actionLabel,
-					onActionClick: () => {
-						undoRemoval(tagName, options?.undoMessageIds, options?.onUndo);
+			succeeded(runTagAction('!tag', tagName))
+				.then((ok) => {
+					if (!ok) {
+						showError();
+						options?.onError?.();
+						return;
 					}
-				});
-				// What a snackbar that is a status message would be read as: its text, then its button
-				announce(`${label}. ${actionLabel}`);
-			});
+					undoSnackbarCount += 1;
+					const label = t('snackbar.tag_removed', {
+						tag: tagName,
+						defaultValue: '"{{tag}}" tag removed'
+					});
+					const actionLabel = t('label.undo', 'Undo');
+					createSnackbar({
+						key: `tag-undo-${undoSnackbarCount}`,
+						replace: true,
+						severity: 'info',
+						label,
+						// The bar shows how long Undo is left
+						autoHideTimeout: UNDO_SNACKBAR_TIMEOUT,
+						progressBar: true,
+						hideButton: false,
+						actionLabel,
+						onActionClick: () => {
+							undoRemoval(tagName, options?.undoMessageIds, options?.onUndo).catch(showError);
+						}
+					});
+					// What a snackbar that is a status message would be read as: its text, then its button
+					announce(`${label}. ${actionLabel}`);
+				})
+				.catch(showError);
 		},
 		[createSnackbar, runTagAction, showError, t, undoRemoval]
 	);
 
 	const applyTag = useCallback<TagPillActions['applyTag']>(
 		(tagName) => {
-			succeeded(runTagAction('tag', tagName)).then((ok) => {
-				if (ok) {
-					showApplied(tagName);
-				} else {
-					showError();
-				}
-			});
+			succeeded(runTagAction('tag', tagName))
+				.then((ok) => {
+					if (ok) {
+						showApplied(tagName);
+					} else {
+						showError();
+					}
+				})
+				.catch(showError);
 		},
 		[runTagAction, showApplied, showError]
 	);

@@ -168,7 +168,7 @@ export const ReadingPaneTags = ({
 	useLayoutEffect(() => {
 		if (open && hidden.length === 0) {
 			setOpen(undefined);
-			focusPill(visible[visible.length - 1]);
+			focusPill(visible.at(-1));
 			pendingFocus.current = undefined;
 		}
 	}, [focusPill, hidden.length, open, visible]);
