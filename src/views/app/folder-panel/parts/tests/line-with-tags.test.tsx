@@ -163,15 +163,6 @@ describe('LineWithTags', () => {
 			};
 		};
 
-		// Its 24px target is drawn around it without taking room in the line, as the fit counts it
-		it('stays above the hover actions, as wide as its text', () => {
-			setupRow();
-
-			const more = screen.getByTestId('more-tags-button');
-			expect(more).toHaveStyle({ zIndex: '1' });
-			expect(more).not.toHaveStyle({ minWidth: '1.5rem' });
-		});
-
 		beforeEach(() => {
 			useTagStore.setState({
 				tags: {
@@ -182,6 +173,15 @@ describe('LineWithTags', () => {
 					5: { id: '5', name: 'Eeee', color: 5 }
 				}
 			});
+		});
+
+		// Its 24px target is drawn around it without taking room in the line, as the fit counts it
+		it('stays above the hover actions, as wide as its text', () => {
+			setupRow();
+
+			const more = screen.getByTestId('more-tags-button');
+			expect(more).toHaveStyle({ zIndex: '1' });
+			expect(more).not.toHaveStyle({ minWidth: '1.5rem' });
 		});
 
 		it('is a button named "Show N more tags", a Tab stop', async () => {

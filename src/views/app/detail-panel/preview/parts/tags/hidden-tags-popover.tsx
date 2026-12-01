@@ -112,7 +112,8 @@ const positionFor = (anchor: DOMRect, keep?: { below: boolean; height: number })
 	const below = globalThis.innerHeight - anchor.bottom - CARD_OFFSET_PX - VIEWPORT_MARGIN_PX;
 	const above = anchor.top - CARD_OFFSET_PX - VIEWPORT_MARGIN_PX;
 	const keepsSide = keep !== undefined && (keep.below ? below : above) >= keep.height;
-	return (keepsSide ? keep.below : below >= above)
+	const placeBelow = keepsSide ? keep.below : below >= above;
+	return placeBelow
 		? { left, top: anchor.bottom + CARD_OFFSET_PX, maxHeight: below }
 		: { left, bottom: globalThis.innerHeight - anchor.top + CARD_OFFSET_PX, maxHeight: above };
 };
