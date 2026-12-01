@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 
 import styled from '@emotion/styled';
 import { Button, Divider, Icon, Portal, Text, Tooltip } from '@zextras/carbonio-design-system';
-import { TagIcon, TagPillItem } from '@zextras/carbonio-ui-commons';
+import { TagIcon, TagMark, TagPillItem } from '@zextras/carbonio-ui-commons';
 import { useTranslation } from 'react-i18next';
 
 import { VisuallyHidden } from 'commons/visually-hidden';
@@ -89,7 +89,7 @@ const MenuItem = styled.button`
 		background-color: ${({ theme }): string => theme.palette.gray6.hover};
 	}
 
-	/* A long name shrinks, never the checkbox or the dot. */
+	/* A long name shrinks, never the checkbox or the tag icon. */
 	& > * {
 		flex: none;
 	}
@@ -299,11 +299,7 @@ export const HiddenTagsPopover = ({
 						<Title size="small">{title}</Title>
 						{hiddenTags.map((tag, index) => (
 							<HiddenRow key={tag.id} data-testid="hidden-tag-row" data-tag-id={tag.id}>
-								{tag.shared ? (
-									<Icon icon="PeopleOutline" size="small" color="text" />
-								) : (
-									tag.color && <TagIcon color={tag.color} size="medium" />
-								)}
+								<TagMark shared={tag.shared} color={tag.color} size="medium" />
 								<Tooltip
 									label={tag.tooltip ?? tag.name}
 									overflowTooltip={tag.tooltip === undefined}
