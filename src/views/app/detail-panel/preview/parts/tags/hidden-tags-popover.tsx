@@ -87,7 +87,7 @@ const MenuItem = styled.button`
 		background-color: ${({ theme }): string => theme.palette.gray6.hover};
 	}
 
-	/* A long name shrinks, never the checkbox or the dot. */
+	/* A long name shrinks, never the checkbox or the tag icon. */
 	& > * {
 		flex: none;
 	}
