@@ -145,6 +145,9 @@ export type MailsEditorV2 = {
 	autoSendTime?: number;
 	// flag to indicate if the editor has unsaved changes
 	isDirty: boolean;
+	// counter incremented at every user change, used to tell whether a draft save has
+	// covered all the changes or something has been modified while it was in flight
+	revision: number;
 	// the saved draft id
 	did?: string;
 	// true if the message is rich text

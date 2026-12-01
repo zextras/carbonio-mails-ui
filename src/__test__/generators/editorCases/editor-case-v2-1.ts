@@ -21,6 +21,7 @@ export const buildEditorCase = (): MailsEditorV2 => {
 		action: EditViewActions.EDIT_AS_NEW,
 		identityId: mocksContext.identities.primary.identity.id,
 		isDirty: false,
+		revision: 0,
 		isRichText: true,
 		isUrgent: false,
 		requestReadReceipt: false,

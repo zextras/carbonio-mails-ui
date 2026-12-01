@@ -228,7 +228,7 @@ describe('useHasDirtyEditors', () => {
 });
 
 describe('useEditorSetDirty', () => {
-	it('should return an object with two functions: setDirty and resetDirty', () => {
+	it('should return an object with the setDirty function', () => {
 		const editor = generateNewMessageEditor();
 		setupEditorStore({ editors: [editor] });
 		const {
@@ -236,8 +236,7 @@ describe('useEditorSetDirty', () => {
 		} = setupHook(useEditorSetDirty, { initialProps: [editor.id] });
 
 		expect(hookResult).toEqual({
-			setDirty: expect.any(Function),
-			resetDirty: expect.any(Function)
+			setDirty: expect.any(Function)
 		});
 	});
 
@@ -260,28 +259,6 @@ describe('useEditorSetDirty', () => {
 			});
 
 			expect(updatedResult.current).toBe(true);
-		});
-	});
-
-	describe('resetIsDirty function', () => {
-		it('sets the dirty value to false', () => {
-			const editor = generateNewMessageEditor();
-
-			setupEditorStore({ editors: [editor] });
-			const {
-				result: {
-					current: { resetDirty }
-				}
-			} = setupHook(useEditorSetDirty, { initialProps: [editor.id] });
-
-			act(() => {
-				resetDirty();
-			});
-			const { result: updatedResult } = setupHook(useEditorIsDirty, {
-				initialProps: [editor.id]
-			});
-
-			expect(updatedResult.current).toBe(false);
 		});
 	});
 });

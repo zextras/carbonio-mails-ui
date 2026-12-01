@@ -23,6 +23,7 @@ export type EditorsStateTypeV2 = {
 	setDid: (id: MailsEditorV2['id'], did: MailsEditorV2['did']) => void;
 	setSize: (id: MailsEditorV2['id'], size: MailsEditorV2['size']) => void;
 	setIsDirty: (id: MailsEditorV2['id'], isDirty: MailsEditorV2['isDirty']) => void;
+	markDraftSaved: (id: MailsEditorV2['id'], savedRevision: MailsEditorV2['revision']) => void;
 	setIsRichText: (id: MailsEditorV2['id'], isRichText: MailsEditorV2['isRichText']) => void;
 	setIsUrgent: (id: MailsEditorV2['id'], isUrgent: MailsEditorV2['isUrgent']) => void;
 	setRequestReadReceipt: (
@@ -50,6 +51,10 @@ export type EditorsStateTypeV2 = {
 	) => void;
 
 	setSavedAttachments: (id: MailsEditorV2['id'], attachments: Array<SavedAttachment>) => void;
+	setAttachments: (
+		id: MailsEditorV2['id'],
+		attachments: Pick<MailsEditorV2, 'savedAttachments' | 'unsavedAttachments'>
+	) => void;
 	removeSavedAttachment: (id: MailsEditorV2['id'], partName: string) => void;
 	removeUnsavedAttachments: (id: MailsEditorV2['id']) => void;
 	addSavedAttachment: (id: MailsEditorV2['id'], attachment: SavedAttachment) => void;

@@ -203,7 +203,6 @@ export const useEditorSetDirty = (
 	id: MailsEditorV2['id']
 ): {
 	setDirty: () => void;
-	resetDirty: () => void;
 } => {
 	const setter = useEditorsStore.getState().setIsDirty;
 
@@ -211,9 +210,6 @@ export const useEditorSetDirty = (
 		() => ({
 			setDirty: (): void => {
 				setter(id, true);
-			},
-			resetDirty: (): void => {
-				setter(id, false);
 			}
 		}),
 		[id, setter]

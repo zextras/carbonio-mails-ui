@@ -51,6 +51,7 @@ export function generateNewEditor(customData: Partial<MailsEditorV2> = {}): Mail
 		recipients: { to: [], cc: [], bcc: [] },
 		id: '',
 		isDirty: false,
+		revision: 0,
 		isRichText: false,
 		isUrgent: false,
 		requestReadReceipt: false,

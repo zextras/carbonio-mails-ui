@@ -85,6 +85,7 @@ export const generateNewMessageEditor = (folderId?: string): MailsEditorV2 => {
 		unsavedAttachments: [],
 		savedAttachments: [],
 		isDirty: false,
+		revision: 0,
 		isRichText,
 		isUrgent: false,
 		recipients: {
@@ -216,6 +217,7 @@ export const generateIntegratedNewEditor = (compositionData?: EditorPrefillData)
 		unsavedAttachments,
 		savedAttachments: [],
 		isDirty: false,
+		revision: 0,
 		isRichText,
 		isUrgent: false,
 		recipients,
@@ -286,6 +288,7 @@ const generateReplyAndReplyAllMsgEditor = (
 		unsavedAttachments: [],
 		savedAttachments: savedInlineAttachments,
 		isDirty: false,
+		revision: 0,
 		isRichText,
 		isUrgent: false,
 		recipients: {
@@ -352,6 +355,7 @@ export const generateForwardMsgEditor = (originalMessage: MailMessage): MailsEdi
 		unsavedAttachments: [],
 		savedAttachments,
 		isDirty: false,
+		revision: 0,
 		isRichText,
 		isUrgent: false,
 		recipients: {
@@ -409,6 +413,7 @@ export const generateForwardAsAttachmentMsgEditor = (
 		unsavedAttachments: attachments,
 		savedAttachments: [],
 		isDirty: false,
+		revision: 0,
 		isRichText,
 		isUrgent: false,
 		recipients: {
@@ -461,6 +466,7 @@ export const generateEditAsDraftEditor = (originalMessage: MailMessage): MailsEd
 		unsavedAttachments: [],
 		savedAttachments,
 		isDirty: false,
+		revision: 0,
 		isRichText,
 		isUrgent: !!originalMessage.urgent,
 		recipients: {
@@ -505,6 +511,7 @@ export const generateEditAsNewEditor = (originalMessage: MailMessage): MailsEdit
 		unsavedAttachments: [],
 		savedAttachments: buildSavedAttachments(originalMessage),
 		isDirty: false,
+		revision: 0,
 		isRichText,
 		isUrgent: false,
 		recipients: {

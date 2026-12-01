@@ -104,12 +104,33 @@ export const useEditorsStore = create<EditorsStateTypeV2>()(
 			setIsDirty: (id: MailsEditorV2['id'], value: MailsEditorV2['isDirty']): void => {
 				set(
 					produce((state: EditorsStateTypeV2) => {
-						if (state?.editors?.[id] && state.editors[id].isDirty !== value) {
-							state.editors[id].isDirty = value;
+						const editor = state?.editors?.[id];
+						if (!editor) {
+							return;
+						}
+						if (value) {
+							// every change counts, even when the editor is already dirty
+							editor.revision += 1;
+						}
+						if (editor.isDirty !== value) {
+							editor.isDirty = value;
 						}
 					}),
 					false,
 					'EDITOR/SET_IS_DIRTY'
+				);
+			},
+			markDraftSaved: (id: MailsEditorV2['id'], savedRevision: MailsEditorV2['revision']): void => {
+				set(
+					produce((state: EditorsStateTypeV2) => {
+						const editor = state?.editors?.[id];
+						// the draft covers the editor only if nothing changed since the request was built
+						if (editor && editor.revision === savedRevision && editor.isDirty) {
+							editor.isDirty = false;
+						}
+					}),
+					false,
+					'EDITOR/MARK_DRAFT_SAVED'
 				);
 			},
 			setIsRichText: (id: MailsEditorV2['id'], value: MailsEditorV2['isRichText']): void => {
@@ -254,6 +275,21 @@ export const useEditorsStore = create<EditorsStateTypeV2>()(
 					}),
 					false,
 					'EDITOR/SET_SAVED_ATTACHMENTS'
+				);
+			},
+			setAttachments: (
+				id: MailsEditorV2['id'],
+				attachments: Pick<MailsEditorV2, 'savedAttachments' | 'unsavedAttachments'>
+			): void => {
+				set(
+					produce((state: EditorsStateTypeV2) => {
+						if (state?.editors?.[id]) {
+							state.editors[id].savedAttachments = [...attachments.savedAttachments];
+							state.editors[id].unsavedAttachments = [...attachments.unsavedAttachments];
+						}
+					}),
+					false,
+					'EDITOR/SET_ATTACHMENTS'
 				);
 			},
 			removeSavedAttachment: (id: MailsEditorV2['id'], partName: string): void => {

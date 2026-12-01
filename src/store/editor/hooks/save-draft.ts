@@ -9,7 +9,7 @@ import { getUserSettings } from '@zextras/carbonio-shell-ui';
 import { debounce } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
-import { TIMEOUTS } from '../../../constants';
+import { PROCESS_STATUS, TIMEOUTS } from '../../../constants';
 import { buildSavedAttachments } from '../../../helpers/attachments';
 import { getComposeErrorSnackbarProps } from '../../../helpers/compose-errors';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
@@ -17,9 +17,9 @@ import { normalizeMailMessageFromSoap } from 'normalizations/normalize-message';
 import { getEditor } from 'store/editor/hooks/editors';
 import {
 	computeDraftSaveAllowedStatus,
-	useEditorDraftSaveAllowedStatus,
-	useEditorSetDirty
+	useEditorDraftSaveAllowedStatus
 } from 'store/editor/hooks/statuses';
+import { reconcileAttachmentsAfterSave } from 'store/editor/reconcile-attachments';
 import { useEditorsStore } from 'store/editor/store';
 import { saveDraftEmailStoreAction } from 'store/emails/actions/save-draft-action';
 import { EditorOperationAllowedStatus, MailsEditorV2 } from 'types/editor';
@@ -30,6 +30,30 @@ export type SaveDraftOptions = {
 };
 
 export type SaveDraftFunction = (options?: SaveDraftOptions) => void;
+
+/**
+ * The saves requested for an editor while another one was running, waiting for it to end.
+ * Each entry carries the callbacks of its request, which are notified by the save that
+ * serves it
+ */
+const queuedSaves = new Map<MailsEditorV2['id'], Array<SaveDraftOptions | undefined>>();
+
+/**
+ * Takes the requests queued for the editor, merging them into a single save: the options
+ * returned notify the callbacks of all the merged requests. Returns undefined when no
+ * request has been queued
+ */
+const takeQueuedSave = (editorId: MailsEditorV2['id']): SaveDraftOptions | undefined => {
+	const queue = queuedSaves.get(editorId);
+	queuedSaves.delete(editorId);
+	if (!queue) {
+		return undefined;
+	}
+	return {
+		onComplete: (): void => queue.forEach((options) => options?.onComplete?.()),
+		onError: (error: string): void => queue.forEach((options) => options?.onError?.(error))
+	};
+};
 
 const DURATION_UNIT_TO_MILLIS: Record<string, number> = {
 	ms: 1,
@@ -90,19 +114,48 @@ export const useSaveDraftFromEditor = (
 } => {
 	const { createSnackbar } = useUiUtilities();
 	const [t] = useTranslation();
-	const { resetDirty } = useEditorSetDirty(editorId);
 
 	const saveDraftFromEditor = useCallback(
-		(options?: SaveDraftOptions): void => {
+		function saveDraft(options?: SaveDraftOptions): void {
 			const editor = getEditor({ id: editorId });
 			if (!editor) {
 				console.warn('Cannot find the editor', editorId);
 				return;
 			}
 
+			// Only one save at a time, otherwise the response of the first one would be
+			// applied over the changes covered by the second one. The request is not
+			// dropped: it is executed as soon as the running save ends
+			if (editor.draftSaveProcessStatus?.status === PROCESS_STATUS.RUNNING) {
+				queuedSaves.set(editorId, [...(queuedSaves.get(editorId) ?? []), options]);
+				return;
+			}
+
 			if (!computeDraftSaveAllowedStatus(editor).allowed) {
 				return;
 			}
+
+			// What the request covers: anything changed after this point must survive the response
+			const requestRevision = editor.revision;
+			const sentAttachments = {
+				savedAttachments: editor.savedAttachments,
+				unsavedAttachments: editor.unsavedAttachments
+			};
+
+			const runQueuedSave = (previousSaveSucceeded: boolean): void => {
+				const queuedOptions = takeQueuedSave(editorId);
+				const currentEditor = getEditor({ id: editorId });
+				if (!queuedOptions || !currentEditor) {
+					return;
+				}
+				// The save which has just succeeded already covers the requests queued before
+				// something else changed: there is nothing more to send
+				if (previousSaveSucceeded && currentEditor.revision === requestRevision) {
+					queuedOptions.onComplete?.();
+					return;
+				}
+				saveDraft(queuedOptions);
+			};
 
 			const handleError = (abortReason: string, error: unknown): void => {
 				useEditorsStore.getState().setDraftSaveProcessStatus(editorId, {
@@ -119,6 +172,7 @@ export const useSaveDraftFromEditor = (
 					autoHideTimeout: timeout
 				});
 				options?.onError && options.onError(abortReason);
+				runQueuedSave(false);
 			};
 
 			// Update messages store
@@ -144,16 +198,26 @@ export const useSaveDraftFromEditor = (
 					});
 					useEditorsStore.getState().setDid(editorId, mailMessage.id);
 					useEditorsStore.getState().setSize(editorId, mailMessage.size);
-					useEditorsStore.getState().removeUnsavedAttachments(editorId);
-					const savedAttachments = buildSavedAttachments(mailMessage);
 
-					useEditorsStore.getState().setSavedAttachments(editorId, savedAttachments);
+					const currentEditor = getEditor({ id: editorId });
+					if (currentEditor) {
+						useEditorsStore.getState().setAttachments(
+							editorId,
+							reconcileAttachmentsAfterSave({
+								sent: sentAttachments,
+								current: currentEditor,
+								saved: buildSavedAttachments(mailMessage)
+							})
+						);
+					}
+
 					useEditorsStore.getState().setDraftSaveProcessStatus(editorId, {
 						status: 'completed',
 						lastSaveTimestamp: new Date()
 					});
-					resetDirty();
+					useEditorsStore.getState().markDraftSaved(editorId, requestRevision);
 					options?.onComplete?.();
+					runQueuedSave(true);
 				})
 				.catch((err) => {
 					useEditorsStore.getState().setDraftSaveProcessStatus(editorId, {
@@ -168,7 +232,7 @@ export const useSaveDraftFromEditor = (
 				status: 'running'
 			});
 		},
-		[createSnackbar, editorId, resetDirty, t]
+		[createSnackbar, editorId, t]
 	);
 
 	const delay = getDraftSaveDelay();
@@ -199,21 +263,13 @@ export const useEditorDraftSave = (
 } => {
 	const { immediateSaveDraft, debouncedSaveDraft } = useSaveDraftFromEditor(editorId);
 	const status = useEditorDraftSaveAllowedStatus(editorId);
-	const { resetDirty } = useEditorSetDirty(editorId);
 
 	const immediateInvoker = useCallback(
 		(options?: SaveDraftOptions): void => {
 			debouncedSaveDraft.cancel();
-			const finalOptions = {
-				...options,
-				onComplete: (): void => {
-					resetDirty();
-					options?.onComplete?.();
-				}
-			};
-			immediateSaveDraft(finalOptions);
+			immediateSaveDraft(options);
 		},
-		[debouncedSaveDraft, immediateSaveDraft, resetDirty]
+		[debouncedSaveDraft, immediateSaveDraft]
 	);
 
 	return useMemo(
