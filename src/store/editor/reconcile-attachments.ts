@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+import { areContentIdsEqual } from 'commons/content-id-utils';
 import { SavedAttachment, UnsavedAttachment } from 'types/attachments';
 import { MailsEditorV2 } from 'types/editor';
 
@@ -21,21 +22,40 @@ const getUnsavedAttachmentKey = (attachment: UnsavedAttachment): string => {
 	return `file:${attachment.filename}:${attachment.size}`;
 };
 
-type AttachmentDescriptor = Pick<SavedAttachment | UnsavedAttachment, 'filename' | 'size'>;
+type AttachmentDescriptor = Pick<
+	SavedAttachment | UnsavedAttachment,
+	'filename' | 'size' | 'contentId' | 'isInline'
+>;
 
 /**
  * Removes from the given saved attachments the one that best matches the descriptor.
  *
  * The part names cannot be used for the matching: the server rebuilds the whole message at
  * every save, putting the newly uploaded files before the ones already attached, so the
- * part names are renumbered. The sizes cannot be compared strictly either, because the
- * client knows the size of the file while the server reports the size of the decoded part.
- * The file name is therefore the key and the closest size breaks the ties.
+ * part names are renumbered. The content id of an inline attachment is stable (the server
+ * keeps it), so it identifies the attachment: several pasted images share the same file
+ * name and may share the size too.
+ * For the other attachments the sizes cannot be compared strictly, because the client knows
+ * the size of the file while the server reports the size of the decoded part. The file name
+ * is therefore the key and the closest size breaks the ties.
  */
 const removeBestMatch = (
 	attachments: Array<SavedAttachment>,
 	descriptor: AttachmentDescriptor
 ): void => {
+	const { contentId } = descriptor;
+	if (descriptor.isInline && contentId) {
+		const index = attachments.findIndex(
+			(attachment) =>
+				attachment.isInline &&
+				!!attachment.contentId &&
+				areContentIdsEqual(attachment.contentId, contentId)
+		);
+		if (index >= 0) {
+			attachments.splice(index, 1);
+			return;
+		}
+	}
 	let bestIndex = -1;
 	let bestDistance = Infinity;
 	attachments.forEach((attachment, index) => {

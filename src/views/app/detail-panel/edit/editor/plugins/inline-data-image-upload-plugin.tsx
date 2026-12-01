@@ -130,7 +130,7 @@ export const InlineDataImageUploadPlugin = ({
 	editorId
 }: InlineDataImageUploadPluginProps): null => {
 	const [editor] = useLexicalComposerContext();
-	const { addInlineAttachments } = useEditorAttachments(editorId);
+	const { addInlineAttachments, discardInlineAttachments } = useEditorAttachments(editorId);
 	const canAddInlineImages = useInlineImagesSizeGuard(editorId);
 	const isDirty = useEditorIsDirty(editorId);
 	const savedAttachments = useEditorsStore((state) => state.editors[editorId]?.savedAttachments);
@@ -155,6 +155,34 @@ export const InlineDataImageUploadPlugin = ({
 		waitersRef.current = [];
 	}, []);
 
+	/** Forgets an image waiting for the draft save and discards its inline attachment. */
+	const abandon = useCallback(
+		(contentId: string): void => {
+			pendingRef.current.delete(contentId);
+			const cidUrl = composeCidUrlFromContentId(contentId);
+			if (cidUrl) {
+				discardInlineAttachments([cidUrl]);
+			}
+			if (pendingRef.current.size === 0) {
+				releaseWaiters();
+			}
+		},
+		[discardInlineAttachments, releaseWaiters]
+	);
+
+	/** The user deleted an image before its upload was saved: nothing has to be attached. */
+	const dropRemovedImages = useCallback((): void => {
+		if (pendingRef.current.size === 0) {
+			return;
+		}
+		const removedContentIds = editor.getEditorState().read(() =>
+			Array.from(pendingRef.current)
+				.filter(([, key]) => $getNodeByKey(key) === null)
+				.map(([contentId]) => contentId)
+		);
+		removedContentIds.forEach(abandon);
+	}, [abandon, editor]);
+
 	const upload = useCallback(
 		(files: Array<File>, keys: Array<NodeKey>): void => {
 			// Same limit as the images picked or pasted by the user: the message
@@ -167,17 +195,39 @@ export const InlineDataImageUploadPlugin = ({
 				});
 				return;
 			}
+			const failedUploads = new Map<string, { key: NodeKey; contentId: string }>();
+			const unsavedAttachments = addInlineAttachments(files, {
+				saveImmediately: true,
+				// An image which cannot be uploaded can never be attached: it is dropped like
+				// the ones which are too big, otherwise its failed upload would block the send
+				// and the user has no row to remove it from
+				onUploadError: (_file, uploadId): void => {
+					const failed = failedUploads.get(uploadId);
+					if (!failed) {
+						return;
+					}
+					editor.update(() => {
+						$getNodeByKey(failed.key)?.remove();
+					});
+					abandon(failed.contentId);
+				}
+			});
 			// The returned unsaved attachments are positional with `files`, and each
 			// already carries the content id the draft save will persist.
-			const unsavedAttachments = addInlineAttachments(files, { saveImmediately: true });
 			unsavedAttachments.forEach((unsavedAttachment, index) => {
 				const key = keys[index];
 				if (unsavedAttachment.contentId && key !== undefined) {
 					pendingRef.current.set(unsavedAttachment.contentId, key);
+					if (unsavedAttachment.uploadId) {
+						failedUploads.set(unsavedAttachment.uploadId, {
+							key,
+							contentId: unsavedAttachment.contentId
+						});
+					}
 				}
 			});
 		},
-		[addInlineAttachments, canAddInlineImages, editor]
+		[abandon, addInlineAttachments, canAddInlineImages, editor]
 	);
 
 	/** Whether the cid refers to an inline attachment of this very message. */
@@ -284,11 +334,12 @@ export const InlineDataImageUploadPlugin = ({
 	useEffect(
 		() =>
 			editor.registerUpdateListener(() => {
+				dropRemovedImages();
 				if (startedRef.current) {
 					convert();
 				}
 			}),
-		[convert, editor]
+		[convert, dropRemovedImages, editor]
 	);
 
 	// Repoint the nodes as soon as the draft save persists their attachments.

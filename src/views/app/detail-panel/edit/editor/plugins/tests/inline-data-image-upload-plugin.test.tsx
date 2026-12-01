@@ -6,6 +6,7 @@
 import React from 'react';
 
 import { act, waitFor } from '@testing-library/react';
+import { $createParagraphNode, $getRoot, type LexicalEditor } from 'lexical';
 import type { Mock } from 'vitest';
 
 import { setupTest, screen, within } from '@test-setup';
@@ -63,13 +64,18 @@ function savedInlineAttachment(contentId: string): SavedAttachment {
  * Replaces `useEditorAttachments` so the conversion's upload step resolves
  * synchronously, returning the unsaved attachments the real one would.
  */
-function mockEditorAttachments(addInlineAttachments: AddInlineAttachments): void {
+function mockEditorAttachments(addInlineAttachments: AddInlineAttachments): {
+	discardInlineAttachments: Mock;
+} {
+	const discardInlineAttachments = vi.fn();
 	vi.spyOn(editorStoreIndex, 'useEditorAttachments').mockReturnValue({
 		addInlineAttachments,
 		keepOnlyInlineAttachments: vi.fn(),
+		discardInlineAttachments,
 		addStandardAttachments: vi.fn(),
 		addUploadedAttachment: vi.fn()
 	} as unknown as ReturnType<typeof editorStoreIndex.useEditorAttachments>);
+	return { discardInlineAttachments };
 }
 
 function setupEditorWith(richText: string, savedAttachments: Array<SavedAttachment> = []): string {
@@ -167,6 +173,72 @@ describe('InlineDataImageUploadPlugin', () => {
 
 		await waitFor(() => {
 			expect(image).toHaveAttribute('src', DOWNLOAD_URL);
+		});
+	});
+
+	it('drops the image and discards its attachment when the upload fails', async () => {
+		const addInlineAttachments = vi.fn(() => [
+			unsavedInlineAttachment(CONTENT_ID)
+		]) as unknown as AddInlineAttachments;
+		const { discardInlineAttachments } = mockEditorAttachments(addInlineAttachments);
+
+		const editorId = setupEditorWith(
+			`<p><img src="${PNG_DATA_URI}" alt="Inline attachment" /></p>`
+		);
+		const editorElement = screen.getByTestId(EDITOR_TESTID);
+		await within(editorElement).findByRole('img');
+		act(() => {
+			useEditorsStore.getState().setIsDirty(editorId, true);
+		});
+		await waitFor(() => {
+			expect(addInlineAttachments).toHaveBeenCalledTimes(1);
+		});
+
+		const [files, options] = vi.mocked(addInlineAttachments).mock.calls[0] as unknown as [
+			Array<File>,
+			{ onUploadError: (file: File, uploadId: string, error: string) => void }
+		];
+		act(() => {
+			options.onUploadError(files[0], 'inline-1', 'upload failed');
+		});
+
+		// A failed inline upload has no row the user could delete: it would block the send
+		await waitFor(() => {
+			expect(within(editorElement).queryByRole('img')).not.toBeInTheDocument();
+		});
+		expect(discardInlineAttachments).toHaveBeenCalledWith([`cid:${CONTENT_ID}`]);
+	});
+
+	it('discards the attachment of an image deleted before the draft save persists it', async () => {
+		const addInlineAttachments = vi.fn(() => [
+			unsavedInlineAttachment(CONTENT_ID)
+		]) as unknown as AddInlineAttachments;
+		const { discardInlineAttachments } = mockEditorAttachments(addInlineAttachments);
+
+		const editorId = setupEditorWith(
+			`<p><img src="${PNG_DATA_URI}" alt="Inline attachment" /></p>`
+		);
+		const editorElement = screen.getByTestId(EDITOR_TESTID);
+		await within(editorElement).findByRole('img');
+		act(() => {
+			useEditorsStore.getState().setIsDirty(editorId, true);
+		});
+		await waitFor(() => {
+			expect(addInlineAttachments).toHaveBeenCalledTimes(1);
+		});
+		expect(discardInlineAttachments).not.toHaveBeenCalled();
+
+		// Lexical keeps a reference to its editor on the root element, which the types do not declare
+		const lexicalRoot = editorElement as HTMLElement & { __lexicalEditor: LexicalEditor };
+		const lexicalEditor = lexicalRoot.__lexicalEditor;
+		act(() => {
+			lexicalEditor.update(() => {
+				$getRoot().clear().append($createParagraphNode());
+			});
+		});
+
+		await waitFor(() => {
+			expect(discardInlineAttachments).toHaveBeenCalledWith([`cid:${CONTENT_ID}`]);
 		});
 	});
 

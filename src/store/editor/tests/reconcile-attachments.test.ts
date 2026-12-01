@@ -167,4 +167,37 @@ describe('reconcileAttachmentsAfterSave', () => {
 
 		expect(result.savedAttachments).toEqual([]);
 	});
+
+	it('removes the inline image deleted during the save by its content id, not by its name', () => {
+		const inlineSaved = (partName: string, contentId: string): SavedAttachment => ({
+			...saved(partName, 'image.png', 500),
+			isInline: true,
+			contentId
+		});
+		const inlineUnsaved = (uploadId: string, contentId: string): UnsavedAttachment => ({
+			...unsaved(uploadId, 'image.png', 500),
+			isInline: true,
+			contentId
+		});
+
+		// pasted screenshots all are called image.png and may weigh the same
+		const result = reconcileAttachmentsAfterSave({
+			sent: {
+				savedAttachments: [],
+				unsavedAttachments: [
+					inlineUnsaved('u1', 'first@carbonio'),
+					inlineUnsaved('u2', 'second@carbonio')
+				]
+			},
+			current: {
+				savedAttachments: [],
+				unsavedAttachments: [inlineUnsaved('u1', 'first@carbonio')]
+			},
+			saved: [inlineSaved('2', 'first@carbonio'), inlineSaved('3', 'second@carbonio')]
+		});
+
+		expect(result.savedAttachments.map((attachment) => attachment.contentId)).toEqual([
+			'first@carbonio'
+		]);
+	});
 });

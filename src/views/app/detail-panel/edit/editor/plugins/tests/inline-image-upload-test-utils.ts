@@ -23,6 +23,7 @@ type AddInlineAttachmentsOptions = NonNullable<Parameters<AddInlineAttachments>[
 
 export type InlineImageUploadMock = {
 	addInlineAttachments: AddInlineAttachments;
+	discardInlineAttachments: (cidUrls: Array<string>) => void;
 	/** Simulates the failure of the upload of the first file. */
 	failUpload: () => void;
 };
@@ -64,16 +65,19 @@ export function mockInlineImageUpload(): InlineImageUploadMock {
 			uploadStatus: { status: 'running', progress: 0 }
 		}));
 	}) as unknown as AddInlineAttachments;
+	const discardInlineAttachments = vi.fn();
 
 	vi.spyOn(editorStoreIndex, 'useEditorAttachments').mockReturnValue({
 		addInlineAttachments,
 		keepOnlyInlineAttachments: vi.fn(),
+		discardInlineAttachments,
 		addStandardAttachments: vi.fn(),
 		addUploadedAttachment: vi.fn()
 	} as unknown as ReturnType<typeof editorStoreIndex.useEditorAttachments>);
 
 	return {
 		addInlineAttachments,
+		discardInlineAttachments,
 		failUpload: (): void => {
 			options?.onUploadError?.(uploadedFiles[0], UPLOAD_ID, 'upload failed');
 		}

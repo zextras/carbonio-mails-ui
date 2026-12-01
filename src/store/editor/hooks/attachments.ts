@@ -110,6 +110,12 @@ type EditorAttachmentHook = {
 	removeUnsavedAttachment: (uploadId: string) => void;
 	removeStandardAttachments: () => void;
 	keepOnlyInlineAttachments: (usedCids: string[]) => void;
+	/**
+	 * Removes the inline attachments, saved or not, referred by the given cid urls: the
+	 * images they belong to are gone from the body, so they must neither be sent nor be
+	 * brought back by the response of a draft save which was already running.
+	 */
+	discardInlineAttachments: (cidUrls: string[]) => void;
 };
 
 export const useEditorAttachments = (editorId: MailsEditorV2['id']): EditorAttachmentHook => {
@@ -357,6 +363,27 @@ export const useEditorAttachments = (editorId: MailsEditorV2['id']): EditorAttac
 		});
 		takeOutOfEditorSize(editorId, unusedInlineAttachments);
 	};
+
+	const discardInlineAttachments = (cidUrls: string[]): void => {
+		if (cidUrls.length === 0) return;
+		const editor = getEditor({ id: editorId });
+		if (!editor) return;
+
+		const isDiscarded = (att: Pick<SavedAttachment, 'isInline' | 'contentId'>): boolean => {
+			const cidUrl =
+				att.isInline && att.contentId ? composeCidUrlFromContentId(att.contentId) : null;
+			return cidUrl !== null && cidUrls.includes(cidUrl);
+		};
+
+		editor.unsavedAttachments.filter(isDiscarded).forEach((att) => {
+			att.uploadId && useEditorsStore.getState().removeUnsavedAttachment(editorId, att.uploadId);
+		});
+		const discardedSaved = editor.savedAttachments.filter(isDiscarded);
+		discardedSaved.forEach((att) => {
+			useEditorsStore.getState().removeSavedAttachment(editorId, att.partName);
+		});
+		takeOutOfEditorSize(editorId, discardedSaved);
+	};
 	return {
 		hasStandardAttachments: unsavedStandardAttachments.length + savedStandardAttachments.length > 0,
 		unsavedStandardAttachments,
@@ -388,6 +415,7 @@ export const useEditorAttachments = (editorId: MailsEditorV2['id']): EditorAttac
 		addStandardAttachments,
 		addInlineAttachments,
 		addUploadedAttachment,
-		keepOnlyInlineAttachments
+		keepOnlyInlineAttachments,
+		discardInlineAttachments
 	};
 };

@@ -147,6 +147,48 @@ describe('draft save while the user changes the editor', () => {
 		expect(getEditor({ id: editorId })?.savedAttachments).toHaveLength(1);
 	});
 
+	it('does not bring back an inline image deleted from the body while the save is in flight', async () => {
+		const { promise: gate, resolve: releaseResponse } = Promise.withResolvers<void>();
+		let requestsCount = 0;
+		const message = generateCompleteMessageFromAPI({ id: '123' });
+		message.mp = [
+			{ part: '2', ct: 'image/png', filename: 'image.png', cd: 'inline', ci: '<c1@carbonio>' }
+		];
+		getSetupServer().use(
+			http.post('/service/soap/SaveDraftRequest', async () => {
+				requestsCount += 1;
+				await gate;
+				return HttpResponse.json({ Body: { SaveDraftResponse: { m: [message] } } });
+			})
+		);
+		const editor = generateNewMessageEditor();
+		editor.unsavedAttachments = [
+			{
+				uploadId: 'u-inline',
+				aid: 'aid-inline',
+				filename: 'image.png',
+				contentType: 'image/png',
+				size: 300,
+				isInline: true,
+				contentId: 'c1@carbonio',
+				uploadStatus: { status: 'completed' }
+			}
+		];
+		useEditorsStore.getState().addEditor(editor.id, editor);
+		const { result: save } = renderHook(() => useSaveDraftFromEditor(editor.id));
+		const { result: attachments } = renderHook(() => useEditorAttachments(editor.id));
+
+		act(() => save.current.immediateSaveDraft());
+		await waitFor(() => expect(requestsCount).toBe(1));
+		// what the composer does when the image is deleted from the body
+		act(() => attachments.current.discardInlineAttachments(['cid:c1@carbonio']));
+		releaseResponse();
+		await waitFor(() => expect(saveStatus(editor.id)).toBe('completed'));
+
+		expect(getEditor({ id: editor.id })?.savedAttachments).toEqual([]);
+		expect(getEditor({ id: editor.id })?.unsavedAttachments).toEqual([]);
+	});
+
 	describe('a save requested while another one is running', () => {
 		it('notifies its callback without a new request when nothing changed in the meantime', async () => {
 			const editorId = setupEditor();

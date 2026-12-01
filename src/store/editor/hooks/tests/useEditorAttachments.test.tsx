@@ -261,6 +261,58 @@ describe('useEditorAttachments', () => {
 
 			expect(getEditor({ id: editor.id })?.size).toBe(10_000);
 		});
+
+		describe('discardInlineAttachments', () => {
+			const inlineSaved = (contentId: string, size: number): SavedAttachment =>
+				generateSavedStandardAttachment({
+					isInline: true,
+					contentId,
+					partName: `p-${contentId}`,
+					size
+				});
+			const inlineUnsaved = (contentId: string): UnsavedAttachment =>
+				generateUnsavedStandardAttachment({
+					isInline: true,
+					contentId,
+					uploadId: `up-${contentId}`,
+					aid: `aid-${contentId}`
+				});
+
+			it('removes the unsaved and the saved inline attachments of the given images only', () => {
+				const editor = generateNewMessageEditor();
+				editor.savedAttachments = [inlineSaved('c1', 100), inlineSaved('c2', 100)];
+				editor.unsavedAttachments = [
+					inlineUnsaved('c3'),
+					inlineUnsaved('c4'),
+					generateUnsavedStandardAttachment({ uploadId: 'standard' })
+				];
+				useEditorsStore.getState().addEditor(editor.id, editor);
+
+				const { result } = renderHook(() => useEditorAttachments(editor.id));
+				act(() => result.current.discardInlineAttachments(['cid:c1', 'cid:c3']));
+
+				const updatedEditor = getEditor({ id: editor.id });
+				expect(updatedEditor?.savedAttachments.map((att) => att.contentId)).toEqual(['c2']);
+				expect(updatedEditor?.unsavedAttachments.map((att) => att.uploadId)).toEqual([
+					'up-c4',
+					'standard'
+				]);
+			});
+
+			it('takes the discarded saved images out of the editor size', () => {
+				const editor = generateNewMessageEditor();
+				editor.size = 10_000;
+				editor.savedAttachments = [inlineSaved('c1', 1000), inlineSaved('c2', 2000)];
+				useEditorsStore.getState().addEditor(editor.id, editor);
+
+				const { result } = renderHook(() => useEditorAttachments(editor.id));
+				act(() => result.current.discardInlineAttachments(['cid:c2']));
+
+				expect(getEditor({ id: editor.id })?.size).toBeCloseTo(
+					10_000 - 2000 * BASE_64_CONVERSION_RATE
+				);
+			});
+		});
 	});
 
 	describe('add standard attachments', () => {

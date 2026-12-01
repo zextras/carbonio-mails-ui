@@ -137,6 +137,26 @@ describe('Inline image upload from the toolbar', () => {
 		expect(URL.revokeObjectURL).toHaveBeenCalledWith(PREVIEW_SRC);
 	});
 
+	it('discards the attachment of the picked image when its upload fails', async () => {
+		const file = new File(['x'], 'pic.png', { type: 'image/png' });
+		const { failUpload, discardInlineAttachments } = mockInlineImageUpload();
+		const { user } = renderEditor();
+
+		await user.upload(screen.getByTestId(FILE_INPUT_TESTID), file);
+		const editorElement = screen.getByTestId(EDITOR_TESTID);
+		await within(editorElement).findByRole('img');
+		expect(discardInlineAttachments).not.toHaveBeenCalled();
+
+		act(() => {
+			failUpload();
+		});
+
+		// There is no row to delete the failed upload from: it would block the send forever
+		await waitFor(() => {
+			expect(discardInlineAttachments).toHaveBeenCalledWith([CID_URL]);
+		});
+	});
+
 	describe('when the images would exceed the maximum message size', () => {
 		const MAX_MESSAGE_SIZE = 1000;
 

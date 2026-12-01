@@ -52,6 +52,7 @@ function mockEditorAttachments(addInlineAttachments: AddInlineAttachments): void
 	vi.spyOn(editorStoreIndex, 'useEditorAttachments').mockReturnValue({
 		addInlineAttachments,
 		keepOnlyInlineAttachments: vi.fn(),
+		discardInlineAttachments: vi.fn(),
 		addStandardAttachments: vi.fn(),
 		addUploadedAttachment: vi.fn()
 	} as unknown as ReturnType<typeof editorStoreIndex.useEditorAttachments>);

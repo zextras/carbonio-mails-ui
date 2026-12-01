@@ -155,7 +155,7 @@ export const ControlledContentPlugin = ({
 	const { prefs } = useUserSettings();
 	const { setDirty } = useEditorSetDirty(editorId);
 	const { debouncedSaveDraft } = useSaveDraftFromEditor(editorId);
-	const { keepOnlyInlineAttachments } = useEditorAttachments(editorId);
+	const { keepOnlyInlineAttachments, discardInlineAttachments } = useEditorAttachments(editorId);
 	const initialFocusTarget = useInitialFocusTarget(editorId);
 
 	const storeRichText = useEditorsStore((state) => state.editors[editorId]?.text.richText);
@@ -164,6 +164,11 @@ export const ControlledContentPlugin = ({
 	// both kept in store form so the down-sync can ignore our own echoes.
 	const lastEmittedHtmlRef = useRef<string>();
 	const currentHtmlRef = useRef<string>();
+	// Inline images referred by the body at the previous change: the ones which are not
+	// any more have been deleted by the user (or by an undo), and so their attachments
+	// have to go too. Comparing against the previous state, instead of against the
+	// attachments, leaves alone the images whose node is not in the body yet
+	const previousCidsRef = useRef<Array<string>>([]);
 
 	// Keeps the processed HTML of the top-level nodes that did not change.
 	const serializedHtmlCache = useMemo(() => createSerializedHtmlCache(), []);
@@ -183,12 +188,25 @@ export const ControlledContentPlugin = ({
 			currentHtmlRef.current = richText;
 
 			keepOnlyInlineAttachments(usedCids);
+			const removedCids = previousCidsRef.current.filter((cidUrl) => !usedCids.includes(cidUrl));
+			if (removedCids.length > 0) {
+				discardInlineAttachments(removedCids);
+			}
+			previousCidsRef.current = usedCids;
 
 			useEditorsStore.getState().setText(editorId, { plainText, richText });
 			setDirty();
 			debouncedSaveDraft();
 		},
-		[debouncedSaveDraft, editorId, keepOnlyInlineAttachments, prefs, serializedHtmlCache, setDirty]
+		[
+			debouncedSaveDraft,
+			discardInlineAttachments,
+			editorId,
+			keepOnlyInlineAttachments,
+			prefs,
+			serializedHtmlCache,
+			setDirty
+		]
 	);
 
 	// Down: store -> editor
