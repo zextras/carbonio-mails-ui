@@ -289,7 +289,7 @@ describe('ConversationListItemCore', () => {
 			/>
 		);
 
-		expect(await screen.findByTestId('tag-dot')).toHaveStyle({ 'background-color': '#abcdef' });
+		expect(await screen.findByTestId('icon: Tag')).toHaveStyle({ color: '#abcdef' });
 	});
 	it('a tag from a shared folder says whose folder it comes from', async () => {
 		useTagStore.setState({ tags: {} });

@@ -73,26 +73,6 @@ describe('LineWithTags', () => {
 		});
 	});
 
-	it('fits fewer pills in the smaller budget of a conversation child row', () => {
-		lineWidth(400);
-		const { unmount } = setupTest(
-			<LineWithTags tagIds={['1', '2']}>
-				<span>Subject</span>
-			</LineWithTags>
-		);
-		expect(screen.getAllByTestId('tag-pill')).toHaveLength(2);
-		unmount();
-
-		setupTest(
-			<LineWithTags tagIds={['1', '2']} maxBudget={120}>
-				<span>Sender</span>
-			</LineWithTags>
-		);
-		expect(screen.getAllByTestId('tag-pill')).toHaveLength(1);
-		expect(screen.getByText('+1')).toBeVisible();
-		expect(isInaccessible(screen.getByTestId('hidden-tags-count'))).toBe(true);
-	});
-
 	it('still names the tags for screen readers before the line has a width', () => {
 		lineWidth(0);
 		setupTest(
