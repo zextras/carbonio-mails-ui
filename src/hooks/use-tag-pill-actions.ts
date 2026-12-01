@@ -89,39 +89,43 @@ export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillA
 
 	const removeTag = useCallback<TagPillActions['removeTag']>(
 		(tagName, options) => {
-			succeeded(runTagAction('!tag', tagName)).then((ok) => {
-				if (!ok) {
-					showError();
-					options?.onError?.();
-					return;
-				}
-				createSnackbar({
-					key: 'tag',
-					replace: true,
-					severity: 'info',
-					label: t('snackbar.tag_removed', {
-						tag: tagName,
-						defaultValue: '"{{tag}}" tag removed'
-					}),
-					autoHideTimeout: UNDO_SNACKBAR_TIMEOUT,
-					hideButton: false,
-					actionLabel: t('label.undo', 'Undo'),
-					onActionClick: () => {
-						undoRemoval(tagName, options?.undoMessageIds, options?.onUndo);
+			succeeded(runTagAction('!tag', tagName))
+				.then((ok) => {
+					if (!ok) {
+						showError();
+						options?.onError?.();
+						return;
 					}
-				});
-			});
+					createSnackbar({
+						key: 'tag',
+						replace: true,
+						severity: 'info',
+						label: t('snackbar.tag_removed', {
+							tag: tagName,
+							defaultValue: '"{{tag}}" tag removed'
+						}),
+						autoHideTimeout: UNDO_SNACKBAR_TIMEOUT,
+						hideButton: false,
+						actionLabel: t('label.undo', 'Undo'),
+						onActionClick: () => {
+							undoRemoval(tagName, options?.undoMessageIds, options?.onUndo).catch(showError);
+						}
+					});
+				})
+				.catch(showError);
 		},
 		[createSnackbar, runTagAction, showError, t, undoRemoval]
 	);
 
 	const toggleTag = useCallback<TagPillActions['toggleTag']>(
 		(tagName, apply) => {
-			succeeded(runTagAction(apply ? 'tag' : '!tag', tagName)).then((ok) => {
-				if (!ok) {
-					showError();
-				}
-			});
+			succeeded(runTagAction(apply ? 'tag' : '!tag', tagName))
+				.then((ok) => {
+					if (!ok) {
+						showError();
+					}
+				})
+				.catch(showError);
 		},
 		[runTagAction, showError]
 	);
