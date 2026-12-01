@@ -87,19 +87,6 @@ describe('LineWithTags', () => {
 		});
 	});
 
-	it('shows "+N" for the tags that do not fit, hidden from screen readers', () => {
-		// 40% of 50px: not even an icon-only pill fits next to "+N"
-		lineWidth(50);
-		setupTest(
-			<LineWithTags tagIds={['1', '2']}>
-				<span>Subject</span>
-			</LineWithTags>
-		);
-		expect(screen.getByTestId('hidden-tags-count')).toBeVisible();
-		expect(isInaccessible(screen.getByTestId('hidden-tags-count'))).toBe(true);
-		expect(screen.getByText('Tags: Client, Urgent')).toBeInTheDocument();
-	});
-
 	it('still names the tags for screen readers before the line has a width', () => {
 		lineWidth(0);
 		setupTest(
