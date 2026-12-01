@@ -232,7 +232,7 @@ describe('SearchConversationListItemCore', () => {
 
 			await renderWithTags(['t1']);
 
-			expect(screen.getByTestId('tag-dot')).toHaveStyle({ 'background-color': '#abcdef' });
+			expect(screen.getByTestId('icon: Tag')).toHaveStyle({ color: '#abcdef' });
 		});
 	});
 });

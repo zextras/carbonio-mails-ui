@@ -56,8 +56,6 @@ const names = (items: ReadonlyArray<TagPillItem>): string =>
 
 export type LineWithTagsProps = {
 	tagIds: ReadonlyArray<string> | undefined;
-	/** Most px the tags may take: 200 on the subject line, 160 on a conversation child row. */
-	maxBudget?: number;
 	/** What the tags share the line with: the subject, or the sender in a child row. */
 	children: React.ReactNode;
 };
@@ -68,7 +66,6 @@ export type LineWithTagsProps = {
  */
 export const LineWithTags = ({
 	tagIds,
-	maxBudget,
 	children
 }: Readonly<LineWithTagsProps>): React.JSX.Element => {
 	const [t] = useTranslation();
@@ -86,7 +83,7 @@ export const LineWithTags = ({
 			{/* Pointer-only: screen readers get the full list below, not the pills and "+N". */}
 			{items.length > 0 && lineWidth > 0 && (
 				<span aria-hidden="true" style={{ display: 'flex', flex: 'none' }}>
-					<ListTagPills tags={items} lineWidth={lineWidth} maxBudget={maxBudget} />
+					<ListTagPills tags={items} lineWidth={lineWidth} />
 				</span>
 			)}
 			{own.length > 0 && (

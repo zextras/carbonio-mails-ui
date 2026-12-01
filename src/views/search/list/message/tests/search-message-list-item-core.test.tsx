@@ -68,7 +68,7 @@ describe('SearchMessageListItemCore', () => {
 
 			renderWithTags(['tag1']);
 
-			expect(screen.getByTestId('tag-dot')).toHaveStyle({ 'background-color': '#abcdef' });
+			expect(screen.getByTestId('icon: Tag')).toHaveStyle({ color: '#abcdef' });
 		});
 
 		it('shows a pill named after the tag with its standard colour', () => {
@@ -77,9 +77,7 @@ describe('SearchMessageListItemCore', () => {
 			renderWithTags(['tag1']);
 
 			expect(screen.getByTestId('tag-pill')).toHaveTextContent('Tag 1');
-			expect(screen.getByTestId('tag-dot')).toHaveStyle({
-				'background-color': ZIMBRA_STANDARD_COLORS[0].hex
-			});
+			expect(screen.getByTestId('icon: Tag')).toHaveStyle({ color: ZIMBRA_STANDARD_COLORS[0].hex });
 		});
 
 		it('shows no pill when the message has no tags', () => {
