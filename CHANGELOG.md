@@ -1,3 +1,7 @@
+## <small>1.53.8 (2026-12-02)</small>
+
+* fix(CO-4817): show forms in received messages read-only (#1469) ([7b9c75e](https://github.com/zextras/carbonio-mails-ui/commit/7b9c75e)), closes [#1469](https://github.com/zextras/carbonio-mails-ui/issues/1469)
+
 ## <small>1.53.7 (2026-12-01)</small>
 
 * fix(editor): keep the composer responsive when replying to long threads ([e39f917](https://github.com/zextras/carbonio-mails-ui/commit/e39f917))
