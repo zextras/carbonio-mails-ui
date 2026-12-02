@@ -7,7 +7,7 @@
 
 import React from 'react';
 
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { updateMessages } from '../../../../store/emails/store';
 import { HtmlMessageRenderer } from '../html-message-renderer';
@@ -271,6 +271,70 @@ describe('HTMLMessageRenderer Component', () => {
 			const svgElement = root.querySelector('svg');
 			expect(svgElement).toBeInTheDocument();
 			expect(svgElement?.querySelector('circle')).toBeInTheDocument();
+		});
+	});
+
+	describe('Forms in the message', () => {
+		const generateMessageWithForm = (): MailMessage =>
+			({
+				id: '1',
+				body: {
+					contentType: 'text/html',
+					content:
+						'<p>Stay up to date</p>' +
+						'<form action="https://example.com/subscribe" method="post">' +
+						'<input type="email" name="email" title="Email">' +
+						'<button type="submit">Subscribe</button>' +
+						'</form>'
+				},
+				truncated: false
+			}) as unknown as MailMessage;
+
+		it('shows the form content read-only', () => {
+			setupTest(<HtmlMessageRenderer message={generateMessageWithForm()} />);
+
+			const { root, getByText, getByTitle, getByRole } = shadowAccess();
+			expect(getByText('Stay up to date')).toBeVisible();
+			expect(getByTitle('Email')).toBeDisabled();
+			expect(getByRole('button', { name: 'Subscribe' })).toBeVisible();
+			expect(root.querySelector('form')).toBeNull();
+		});
+
+		it('keeps a link wrapping a button usable', () => {
+			const message = {
+				id: '1',
+				body: {
+					contentType: 'text/html',
+					content: '<a href="https://example.com/shop"><button>Shop now</button></a>'
+				},
+				truncated: false
+			} as unknown as MailMessage;
+
+			setupTest(<HtmlMessageRenderer message={message} />);
+
+			const shopButton = shadowAccess().getByRole('button', { name: 'Shop now' });
+			expect(shopButton).toBeEnabled();
+			expect(shopButton.closest('a')).toHaveAttribute('href', 'https://example.com/shop');
+		});
+
+		it('does not let the user type into the fields of the form', async () => {
+			const { user } = setupTest(<HtmlMessageRenderer message={generateMessageWithForm()} />);
+
+			const emailField = shadowAccess().getByTitle('Email');
+			await user.type(emailField, 'me@example.com');
+
+			expect(emailField).toHaveValue('');
+		});
+
+		it('does not submit forms within the message content', () => {
+			setupTest(<HtmlMessageRenderer message={generateMessageWithForm()} />);
+
+			const form = document.createElement('form');
+			form.action = 'https://example.com/subscribe';
+			shadowAccess().getByTestId('html-message-renderer-container').appendChild(form);
+
+			const notCancelled = fireEvent.submit(form);
+			expect(notCancelled).toBe(false);
 		});
 	});
 

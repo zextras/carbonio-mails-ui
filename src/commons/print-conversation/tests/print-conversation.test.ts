@@ -122,6 +122,28 @@ describe('getContentForPrint', () => {
 			expect(result).toContain('world');
 		});
 
+		it('prints the forms of a text/html body read-only', () => {
+			const conv = generateConversation({ id: '1', subject: 'Newsletter' });
+			const msg = generateMessage({ cid: '1', subject: 'Newsletter' });
+			msg.body = {
+				content:
+					'<form action="https://example.com/subscribe" method="post"><input type="email" name="email"><button type="submit">Subscribe</button></form>',
+				contentType: 'text/html',
+				truncated: false
+			};
+
+			const result = getContentForPrint({
+				messages: [msg],
+				conversations: [conv],
+				isMsg: false
+			});
+
+			const printed = new DOMParser().parseFromString(result, 'text/html');
+			expect(printed.querySelector('form')).toBeNull();
+			// a parsed document has no window, which the jest-dom matchers need
+			expect(printed.querySelector('input[type="email"]')?.hasAttribute('disabled')).toBe(true);
+		});
+
 		it('renders "No Content" placeholder for unknown content types', () => {
 			const conv = generateConversation({ id: '1', subject: 'Unknown type' });
 			const msg = generateMessage({ cid: '1', subject: 'Unknown type' });

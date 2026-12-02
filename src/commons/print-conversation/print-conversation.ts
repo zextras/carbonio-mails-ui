@@ -11,6 +11,7 @@ import { getCompleteHTML } from 'commons/print-conversation/get-complete-html';
 import { getHeader } from 'commons/print-conversation/get-header';
 import { _CI_REGEX, _CI_SRC_REGEX, plainTextToHTML } from 'commons/utils';
 import { findAttachments } from 'helpers/attachments';
+import { serializeWithInertForms } from 'helpers/inert-forms';
 import { NormalizedConversation } from 'types/conversations';
 import { MailMessage } from 'types/messages';
 
@@ -55,7 +56,7 @@ function getSs(conversationMessage: Array<MailMessage>): Array<string> {
 					}
 				});
 
-				return getHeader(msg, htmlDoc.body.innerHTML);
+				return getHeader(msg, serializeWithInertForms(htmlDoc.body, 'innerHTML'));
 			}
 			case 'text/plain': {
 				return !isEmpty(body.content)
