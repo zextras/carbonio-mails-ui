@@ -11,7 +11,12 @@ import { useTheme } from '@zextras/carbonio-design-system';
 import { FOLDERS, useTagStore } from '@zextras/carbonio-ui-commons';
 
 import { setupHook, setupTest } from '@test-setup';
-import { populateFoldersStore } from '@test-utils/store/folders';
+import {
+	populateFoldersStore,
+	SHARED_FOLDER_ID,
+	SHARED_FOLDER_LINK,
+	SHARED_FOLDER_OWNER
+} from '@test-utils/store/folders';
 import { tags } from '@test-utils/tags/tags';
 import { populateConversationInEmailStore } from '__test__/generators/generateConversation';
 import { SearchConversationListItemCore } from 'views/search/list/conversation/search-conversation-list-item-core';
@@ -22,6 +27,45 @@ describe('SearchConversationListItemCore', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 	});
+
+	// The 24px target of "+N" reaches 3.2px past its text: it must not cover the expand arrow
+	it.each([
+		{ messages: 3, urgent: false, padded: true },
+		// the urgent icon, not interactive, is between them
+		{ messages: 3, urgent: true, padded: false },
+		// no arrow
+		{ messages: 1, urgent: false, padded: false }
+	])(
+		'keeps 3.2px before the expand arrow, unless the urgent icon is between ($messages messages, urgent $urgent)',
+		async ({ messages, urgent, padded }) => {
+			const { conversation } = await waitFor(() =>
+				populateConversationInEmailStore({
+					conversationParams: { id: '123', tags: [tagsArray[0].name] },
+					conversationMessagesNumber: messages
+				})
+			);
+			populateFoldersStore();
+			setupTest(
+				<SearchConversationListItemCore
+					conversation={{ ...conversation, messagesInConversation: messages, urgent }}
+					selected={false}
+					selecting={false}
+					open={false}
+					toggleCollapseElementCallback={vi.fn()}
+					parent={FOLDERS.INBOX}
+					index={0}
+					onSelect={vi.fn()}
+				/>
+			);
+
+			const rowEnd = await screen.findByTestId('conversation-row-end');
+			if (padded) {
+				expect(rowEnd).toHaveStyle({ paddingLeft: '0.2rem' });
+			} else {
+				expect(rowEnd).not.toHaveStyle({ paddingLeft: '0.2rem' });
+			}
+		}
+	);
 
 	it('renders a conversation without tags (GetConv leaves tn out)', async () => {
 		const { conversation } = await waitFor(() =>
@@ -183,6 +227,30 @@ describe('SearchConversationListItemCore', () => {
 		expect(screen.getByTestId('conversation-list-item-avatar-123')).toBeInTheDocument();
 	});
 
+	it('tells screen readers how many messages the conversation has and how many are unread', async () => {
+		const { conversation } = await waitFor(() =>
+			populateConversationInEmailStore({
+				conversationParams: { id: '123', isRead: false },
+				conversationMessagesNumber: 3
+			})
+		);
+		populateFoldersStore();
+		setupTest(
+			<SearchConversationListItemCore
+				conversation={{ ...conversation, messagesInConversation: 3, unreadCount: 2 }}
+				selected={false}
+				selecting={false}
+				open={false}
+				toggleCollapseElementCallback={vi.fn()}
+				parent={FOLDERS.INBOX}
+				index={0}
+				onSelect={vi.fn()}
+			/>
+		);
+
+		expect(screen.getByText('3 messages, 2 unread')).toBeInTheDocument();
+	});
+
 	describe('tags', () => {
 		const renderWithTags = async (conversationTags: Array<string>): Promise<void> => {
 			const { conversation } = await waitFor(() =>
@@ -225,6 +293,74 @@ describe('SearchConversationListItemCore', () => {
 
 			expect(screen.getByTestId('tag-pill')).toHaveTextContent('tag2');
 			expect(screen.getByTestId('icon: PeopleOutline')).toBeInTheDocument();
+		});
+
+		it('a tag from a shared folder says whose folder it comes from', async () => {
+			useTagStore.setState({ tags: {} });
+			const { conversation } = await waitFor(() =>
+				populateConversationInEmailStore({
+					conversationParams: {
+						id: '123',
+						tags: ['nil:Finance'],
+						folderId: SHARED_FOLDER_ID
+					}
+				})
+			);
+			populateFoldersStore({ additionalFolders: SHARED_FOLDER_LINK });
+			const { user } = setupTest(
+				<SearchConversationListItemCore
+					conversation={conversation}
+					selected={false}
+					selecting={false}
+					open={false}
+					toggleCollapseElementCallback={vi.fn()}
+					parent={FOLDERS.INBOX}
+					index={0}
+					onSelect={vi.fn()}
+				/>
+			);
+
+			await user.hover(screen.getByText('Finance'));
+
+			expect(
+				await screen.findByText(`Finance (from ${SHARED_FOLDER_OWNER}'s folder)`)
+			).toBeVisible();
+		});
+
+		it('when a message other than the first is in Spam, the hidden tags can be neither removed nor managed', async () => {
+			const manyTags = Array.from({ length: 10 }, (_, index) => `t${index}`);
+			useTagStore.setState({
+				tags: Object.fromEntries(
+					manyTags.map((id, index) => [id, { id, name: `Tag ${index}`, color: index }])
+				)
+			});
+			const { conversation } = await waitFor(() =>
+				populateConversationInEmailStore({
+					conversationParams: { id: '123', tags: manyTags },
+					messageGeneratorParams: [
+						{ id: '100', folderId: FOLDERS.INBOX },
+						{ id: '101', folderId: FOLDERS.SPAM }
+					]
+				})
+			);
+			const { user } = setupTest(
+				<SearchConversationListItemCore
+					conversation={conversation}
+					selected={false}
+					selecting={false}
+					open={false}
+					toggleCollapseElementCallback={vi.fn()}
+					parent={FOLDERS.INBOX}
+					index={0}
+					onSelect={vi.fn()}
+				/>
+			);
+
+			await user.click(screen.getByRole('button', { name: /^Show \d+ more tags$/ }));
+
+			expect(screen.getByRole('dialog')).toBeVisible();
+			expect(screen.queryByRole('button', { name: /^Remove tag/ })).not.toBeInTheDocument();
+			expect(screen.queryByRole('button', { name: /manage tags/i })).not.toBeInTheDocument();
 		});
 
 		it('tints the pill with the custom colour of the tag', async () => {

@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-import { act } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { FOLDERS, useTagStore } from '@zextras/carbonio-ui-commons';
 import { find, forEach } from 'lodash';
 
@@ -227,6 +227,50 @@ describe('useMsgApplyTag', () => {
 				expect(requestParameter.action.id).toBe(msg.id);
 				expect(requestParameter.action.op).toBe('tag');
 				expect(requestParameter.action.l).toBeUndefined();
+			});
+		});
+		describe('feedback', () => {
+			const client = { id: '1', name: 'Client' };
+
+			it('applying says "applied", without Undo', async () => {
+				useTagStore.setState({ tags: { '1': client } });
+				createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+				const {
+					result: { current: descriptor }
+				} = setupHook(useMsgApplyTagSubDescriptors, {
+					initialProps: [{ ids: ['10'], folderId: FOLDERS.INBOX, messageTags: [] }]
+				});
+
+				act(() => {
+					descriptor[0].execute();
+				});
+
+				expect(await screen.findByText('"Client" tag applied')).toBeInTheDocument();
+				expect(screen.queryByRole('button', { name: /undo/i })).not.toBeInTheDocument();
+			});
+
+			it('removing offers Undo, which tags the message again', async () => {
+				useTagStore.setState({ tags: { '1': client } });
+				const removal = createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+				const {
+					result: { current: descriptor },
+					user
+				} = setupHook(useMsgApplyTagSubDescriptors, {
+					initialProps: [{ ids: ['10'], folderId: FOLDERS.INBOX, messageTags: ['1'] }]
+				});
+
+				act(() => {
+					descriptor[0].execute();
+				});
+				expect((await removal).action).toEqual(
+					expect.objectContaining({ id: '10', op: '!tag', tn: 'Client' })
+				);
+				expect(await screen.findByText('"Client" tag removed')).toBeInTheDocument();
+				const undo = createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+				await user.click(screen.getByRole('button', { name: /undo/i }));
+				expect((await undo).action).toEqual(
+					expect.objectContaining({ id: '10', op: 'tag', tn: 'Client' })
+				);
 			});
 		});
 	});

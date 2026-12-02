@@ -8,13 +8,18 @@ import { useCallback, useMemo } from 'react';
 import { ErrorSoapBodyResponse } from '@zextras/carbonio-ui-soap-lib';
 import { useTranslation } from 'react-i18next';
 
+import { announce } from 'commons/announce';
 import { TIMEOUTS } from 'constants/index';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
 import { convActionEmailStoreAction } from 'store/emails/actions/conv-action-action';
 import { msgActionEmailStoreAction } from 'store/emails/actions/msg-action-action';
+import { getConversationById, getConversationMessages, getMessageById } from 'store/emails/store';
 
 /** How long the snackbar of a removed tag offers Undo, as the other snackbars with Undo. */
 const UNDO_SNACKBAR_TIMEOUT = 5000;
+
+/** Each Undo snackbar has its own key: its progress bar starts again, and an Undo knows if another came. */
+let undoSnackbarCount = 0;
 
 type TagPillActionsTarget = {
 	/** A message: the tag changes on it only. A conversation: on every message of it. */
@@ -24,16 +29,59 @@ type TagPillActionsTarget = {
 
 export type TagPillActions = {
 	/**
-	 * Removes the tag, without confirmation; the snackbar offers Undo, then `onUndo` is called.
+	 * Removes the tag, without confirmation; the snackbar offers Undo, and once the tag is back it says
+	 * so and `onUndo` is called.
 	 * `undoMessageIds`: Undo tags these messages only, those that had the tag (a conversation's messages
 	 * don't all have each of its tags).
 	 */
-	removeTag: (
-		tagName: string,
-		options?: { onUndo?: () => void; onError?: () => void; undoMessageIds?: Array<string> }
-	) => void;
-	/** Applies or removes the tag at once, without a snackbar (the tag menu). */
-	toggleTag: (tagName: string, apply: boolean) => void;
+	removeTag: (tagName: string, options?: RemoveTagOptions) => void;
+	/** Applies the tag; the snackbar says so, without Undo. */
+	applyTag: (tagName: string) => void;
+	/**
+	 * A check in a tag menu of the target: a tag `applied` is removed as `removeTag` does, Undo on the
+	 * messages that had it; otherwise it is applied.
+	 */
+	toggleMenuTag: (tag: { id: string; name: string }, applied: boolean) => void;
+};
+
+type RemoveTagOptions = {
+	onUndo?: () => void;
+	onError?: () => void;
+	undoMessageIds?: Array<string>;
+};
+
+type StoredMessage = { id: string; tags?: Array<string> };
+
+/** The messages of an item in the store, or undefined when some of them are not loaded. */
+const loadedMessagesOf = (
+	kind: TagPillActionsTarget['kind'],
+	id: string
+): Array<StoredMessage> | undefined => {
+	if (kind === 'message') {
+		const message: StoredMessage | undefined = getMessageById(id);
+		return message && [message];
+	}
+	const messageIds = getConversationById(id)?.messageIds ?? [];
+	const messages = getConversationMessages(id);
+	return messageIds.length > 0 && messages.length === messageIds.length ? messages : undefined;
+};
+
+/**
+ * The messages of the target that have the tag: where Undo puts it back. Empty when that is not known
+ * for every item, and Undo then tags the whole target: an item not fully loaded, or with no message
+ * that has the tag (the store is behind the server).
+ */
+export const getMessagesWithTag = (
+	{ kind, ids }: TagPillActionsTarget,
+	tagId: string
+): Array<string> => {
+	const perItem = ids.map(
+		(id) => loadedMessagesOf(kind, id)?.filter((message) => message.tags?.includes(tagId)) ?? []
+	);
+	if (perItem.some((messages) => messages.length === 0)) {
+		return [];
+	}
+	return perItem.flat().map((message) => message.id);
 };
 
 const isFault = (response: unknown): response is ErrorSoapBodyResponse =>
@@ -46,7 +94,10 @@ const succeeded = (request: Promise<unknown>): Promise<boolean> =>
 		() => false
 	);
 
-/** What the tag pills of the reading pane do to the message or conversation they belong to. */
+/**
+ * What tag pills do to the item they belong to: a message card of the reading pane, or a list row's
+ * message or conversation (all its messages).
+ */
 export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillActions => {
 	const [t] = useTranslation();
 	const { createSnackbar } = useUiUtilities();
@@ -72,19 +123,44 @@ export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillA
 		[createSnackbar, t]
 	);
 
+	/** The tag is on the target again: a menu check or an Undo. */
+	const showApplied = useCallback(
+		(tagName: string) => {
+			const label = t('snackbar.tag_applied', {
+				tag: tagName,
+				defaultValue: '"{{tag}}" tag applied'
+			});
+			createSnackbar({
+				key: 'tag',
+				replace: true,
+				severity: 'info',
+				label,
+				autoHideTimeout: TIMEOUTS.SNACKBAR_DEFAULT_TIMEOUT,
+				hideButton: true
+			});
+			announce(label);
+		},
+		[createSnackbar, t]
+	);
+
 	const undoRemoval = useCallback(
 		async (tagName: string, undoMessageIds: Array<string> | undefined, onUndo?: () => void) => {
+			const removalsBefore = undoSnackbarCount;
 			// Without the messages (not loaded), the tag goes back on the whole target
 			const undo = undoMessageIds?.length
 				? msgActionEmailStoreAction({ operation: 'tag', ids: undoMessageIds, tagName })
 				: runTagAction('tag', tagName);
 			if (await succeeded(undo)) {
+				// A removal made meanwhile keeps its snackbar, and its Undo
+				if (undoSnackbarCount === removalsBefore) {
+					showApplied(tagName);
+				}
 				onUndo?.();
 			} else {
 				showError();
 			}
 		},
-		[runTagAction, showError]
+		[runTagAction, showApplied, showError]
 	);
 
 	const removeTag = useCallback<TagPillActions['removeTag']>(
@@ -96,39 +172,59 @@ export const useTagPillActions = ({ kind, ids }: TagPillActionsTarget): TagPillA
 						options?.onError?.();
 						return;
 					}
+					undoSnackbarCount += 1;
+					const label = t('snackbar.tag_removed', {
+						tag: tagName,
+						defaultValue: '"{{tag}}" tag removed'
+					});
+					const actionLabel = t('label.undo', 'Undo');
 					createSnackbar({
-						key: 'tag',
+						key: `tag-undo-${undoSnackbarCount}`,
 						replace: true,
 						severity: 'info',
-						label: t('snackbar.tag_removed', {
-							tag: tagName,
-							defaultValue: '"{{tag}}" tag removed'
-						}),
+						label,
+						// The bar shows how long Undo is left
 						autoHideTimeout: UNDO_SNACKBAR_TIMEOUT,
+						progressBar: true,
 						hideButton: false,
-						actionLabel: t('label.undo', 'Undo'),
+						actionLabel,
 						onActionClick: () => {
 							undoRemoval(tagName, options?.undoMessageIds, options?.onUndo).catch(showError);
 						}
 					});
+					// What a snackbar that is a status message would be read as: its text, then its button
+					announce(`${label}. ${actionLabel}`);
 				})
 				.catch(showError);
 		},
 		[createSnackbar, runTagAction, showError, t, undoRemoval]
 	);
 
-	const toggleTag = useCallback<TagPillActions['toggleTag']>(
-		(tagName, apply) => {
-			succeeded(runTagAction(apply ? 'tag' : '!tag', tagName))
+	const applyTag = useCallback<TagPillActions['applyTag']>(
+		(tagName) => {
+			succeeded(runTagAction('tag', tagName))
 				.then((ok) => {
-					if (!ok) {
+					if (ok) {
+						showApplied(tagName);
+					} else {
 						showError();
 					}
 				})
 				.catch(showError);
 		},
-		[runTagAction, showError]
+		[runTagAction, showApplied, showError]
 	);
 
-	return useMemo(() => ({ removeTag, toggleTag }), [removeTag, toggleTag]);
+	const toggleMenuTag = useCallback<TagPillActions['toggleMenuTag']>(
+		(tag, applied) =>
+			applied
+				? removeTag(tag.name, { undoMessageIds: getMessagesWithTag({ kind, ids }, tag.id) })
+				: applyTag(tag.name),
+		[applyTag, ids, kind, removeTag]
+	);
+
+	return useMemo(
+		() => ({ removeTag, applyTag, toggleMenuTag }),
+		[applyTag, removeTag, toggleMenuTag]
+	);
 };
