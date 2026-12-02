@@ -1,3 +1,7 @@
+## 1.54.0 (2026-12-02)
+
+* feat(CO-3664): show tags as coloured pills in the mail list (#1451) ([ba3b7fd](https://github.com/zextras/carbonio-mails-ui/commit/ba3b7fd)), closes [#1451](https://github.com/zextras/carbonio-mails-ui/issues/1451) [#1452](https://github.com/zextras/carbonio-mails-ui/issues/1452) [#1453](https://github.com/zextras/carbonio-mails-ui/issues/1453) [#1454](https://github.com/zextras/carbonio-mails-ui/issues/1454) [#1464](https://github.com/zextras/carbonio-mails-ui/issues/1464)
+
 ## <small>1.53.8 (2026-12-02)</small>
 
 * fix(CO-4817): show forms in received messages read-only (#1469) ([7b9c75e](https://github.com/zextras/carbonio-mails-ui/commit/7b9c75e)), closes [#1469](https://github.com/zextras/carbonio-mails-ui/issues/1469)
