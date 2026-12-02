@@ -211,7 +211,7 @@ describe('ConversationPreviewPanelContainer', () => {
 			await act(() => updateConversationStatus(conversation.id, 'fulfilled'));
 			setupTest(<ConversationPreviewPanelContainer />, {
 				initialEntries: ['/folder/2/conversation/1'],
-				path: '/folder/:folderId/conversation/:conversationId'
+				path: CONVERSATION_ROUTE_PATH
 			});
 			return screen.getByTestId('PreviewPanelHeader');
 		};
