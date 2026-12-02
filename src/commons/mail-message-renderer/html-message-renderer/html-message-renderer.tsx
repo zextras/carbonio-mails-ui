@@ -18,6 +18,11 @@ type HtmlMessageRendererProps = {
 	message: MailMessage;
 };
 
+// Message content is read-only (see serializeWithInertForms)
+const preventSubmit = (event: React.FormEvent): void => {
+	event.preventDefault();
+};
+
 export const HtmlMessageRenderer = ({ message }: HtmlMessageRendererProps): React.JSX.Element => {
 	const divRef = useRef<HTMLDivElement>(null);
 
@@ -52,6 +57,7 @@ export const HtmlMessageRenderer = ({ message }: HtmlMessageRendererProps): Reac
 					height="100%"
 					data-testid="html-message-renderer-container"
 					style={{ overflowY: 'auto', padding: '0.75rem 0px' }}
+					onSubmit={preventSubmit}
 					dangerouslySetInnerHTML={{
 						__html: processedContent
 					}}

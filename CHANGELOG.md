@@ -1,3 +1,37 @@
+## <small>1.53.8 (2026-12-02)</small>
+
+* fix(CO-4817): show forms in received messages read-only (#1469) ([7b9c75e](https://github.com/zextras/carbonio-mails-ui/commit/7b9c75e)), closes [#1469](https://github.com/zextras/carbonio-mails-ui/issues/1469)
+
+## <small>1.53.7 (2026-12-01)</small>
+
+* fix(editor): keep the composer responsive when replying to long threads ([e39f917](https://github.com/zextras/carbonio-mails-ui/commit/e39f917))
+
+## <small>1.53.6 (2026-12-01)</small>
+
+* fix(CO-4560): keep the open message when the first reply arrives in a single-message conversation (# ([a30c4e7](https://github.com/zextras/carbonio-mails-ui/commit/a30c4e7)), closes [#1444](https://github.com/zextras/carbonio-mails-ui/issues/1444)
+
+## <small>1.53.5 (2026-12-01)</small>
+
+* fix(CO-4515): handle search terms made only of special characters and show when a search fails (#146 ([66bd971](https://github.com/zextras/carbonio-mails-ui/commit/66bd971)), closes [#1465](https://github.com/zextras/carbonio-mails-ui/issues/1465)
+* chore(deps): update babel (#1460) ([21bed57](https://github.com/zextras/carbonio-mails-ui/commit/21bed57)), closes [#1460](https://github.com/zextras/carbonio-mails-ui/issues/1460)
+* chore(deps): update dependency @testing-library/user-event to v14.6.13 (#1462) ([82f51d3](https://github.com/zextras/carbonio-mails-ui/commit/82f51d3)), closes [#1462](https://github.com/zextras/carbonio-mails-ui/issues/1462)
+* chore(deps): update dependency zextras/jenkins-lib-common to v5.5.5 (#1466) ([3238c4d](https://github.com/zextras/carbonio-mails-ui/commit/3238c4d)), closes [#1466](https://github.com/zextras/carbonio-mails-ui/issues/1466)
+
+## <small>1.53.4 (2026-11-26)</small>
+
+* fix(CO-4816): download attachments instead of opening them inline on the app origin (#1455) ([71a20da](https://github.com/zextras/carbonio-mails-ui/commit/71a20da)), closes [#1455](https://github.com/zextras/carbonio-mails-ui/issues/1455)
+* chore: [CO-4815] add release/v1.31.x and release/v1.34.x to the semantic-release branches (#1449) ([c93afd5](https://github.com/zextras/carbonio-mails-ui/commit/c93afd5)), closes [#1449](https://github.com/zextras/carbonio-mails-ui/issues/1449)
+* chore(deps): update dependency @semantic-release/github to v12.0.11 (#1461) ([7b61b38](https://github.com/zextras/carbonio-mails-ui/commit/7b61b38)), closes [#1461](https://github.com/zextras/carbonio-mails-ui/issues/1461)
+* chore(deps): update dependency zextras/jenkins-lib-common to v5.5.4 (#1459) ([c61a0d0](https://github.com/zextras/carbonio-mails-ui/commit/c61a0d0)), closes [#1459](https://github.com/zextras/carbonio-mails-ui/issues/1459)
+
+## <small>1.53.3 (2026-11-23)</small>
+
+* fix: show the notes of a share invitation as plain text (#1443) ([d146ca6](https://github.com/zextras/carbonio-mails-ui/commit/d146ca6)), closes [#1443](https://github.com/zextras/carbonio-mails-ui/issues/1443)
+
+## <small>1.53.2 (2026-11-23)</small>
+
+* fix(CO-4587): refresh the mailbox state after an archive import (#1435) ([941b124](https://github.com/zextras/carbonio-mails-ui/commit/941b124)), closes [#1435](https://github.com/zextras/carbonio-mails-ui/issues/1435)
+
 ## <small>1.53.1 (2026-11-19)</small>
 
 * fix(CO-4801): keep the image ratio on resize and highlight the edit image button (#1442) ([c686177](https://github.com/zextras/carbonio-mails-ui/commit/c686177)), closes [#1442](https://github.com/zextras/carbonio-mails-ui/issues/1442)
