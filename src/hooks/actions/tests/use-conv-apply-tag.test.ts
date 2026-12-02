@@ -3,19 +3,23 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-import { act } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { FOLDERS, useTagStore } from '@zextras/carbonio-ui-commons';
 import { find, forEach } from 'lodash';
 
 import { setupHook } from '@test-setup';
 import { createSoapAPIInterceptor } from '@test-utils/network/msw/create-api-interceptor';
-import { generateConversation } from '__test__/generators/generateConversation';
+import {
+	generateConversation,
+	populateConversationInEmailStore
+} from '__test__/generators/generateConversation';
 import { FOLDERS_DESCRIPTORS } from 'constants/index';
 import {
 	useConvApplyTagDescriptor,
 	useConvApplyTagSubDescriptors
 } from 'hooks/actions/use-conv-apply-tag';
 import { ConvActionRequest } from 'types/soap/conv-action';
+import { MsgActionRequest } from 'types/soap/msg-action';
 
 const tagA = { id: '1', name: 'a', label: 'a', color: 3 };
 const tagB = { id: '2', name: 'b', label: 'b', color: 3 };
@@ -185,6 +189,87 @@ describe('useConvApplyTag', () => {
 				expect(requestParameter.action.id).toBe(conv.id);
 				expect(requestParameter.action.op).toBe('tag');
 				expect(requestParameter.action.l).toBeUndefined();
+			});
+		});
+		describe('feedback', () => {
+			const client = { id: '1', name: 'Client' };
+
+			it('applying says "applied", without Undo', async () => {
+				useTagStore.setState({ tags: { '1': client } });
+				createSoapAPIInterceptor<ConvActionRequest>('ConvAction');
+				const {
+					result: { current: descriptor }
+				} = setupHook(useConvApplyTagSubDescriptors, {
+					initialProps: [{ ids: ['20'], folderId: FOLDERS.INBOX, conversationTags: [] }]
+				});
+
+				act(() => {
+					descriptor[0].execute();
+				});
+
+				expect(await screen.findByText('"Client" tag applied')).toBeInTheDocument();
+				expect(screen.queryByRole('button', { name: /undo/i })).not.toBeInTheDocument();
+			});
+
+			it('removing offers Undo, which tags again only the messages that had the tag', async () => {
+				useTagStore.setState({ tags: { '1': client } });
+				await act(() =>
+					populateConversationInEmailStore({
+						conversationParams: { id: '20' },
+						messageGeneratorParams: [
+							{ id: '1', tags: ['1'] },
+							{ id: '2', tags: [] }
+						]
+					})
+				);
+				const removal = createSoapAPIInterceptor<ConvActionRequest>('ConvAction');
+				const {
+					result: { current: descriptor },
+					user
+				} = setupHook(useConvApplyTagSubDescriptors, {
+					initialProps: [{ ids: ['20'], folderId: FOLDERS.INBOX, conversationTags: ['1'] }]
+				});
+
+				act(() => {
+					descriptor[0].execute();
+				});
+				expect((await removal).action).toEqual(
+					expect.objectContaining({ id: '20', op: '!tag', tn: 'Client' })
+				);
+				expect(await screen.findByText('"Client" tag removed')).toBeInTheDocument();
+				const undo = createSoapAPIInterceptor<MsgActionRequest>('MsgAction');
+				await user.click(screen.getByRole('button', { name: /undo/i }));
+				expect((await undo).action).toEqual(
+					expect.objectContaining({ id: '1', op: 'tag', tn: 'Client' })
+				);
+			});
+
+			it('Undo on several conversations, one not loaded, tags them all again', async () => {
+				useTagStore.setState({ tags: { '1': client } });
+				await act(() =>
+					populateConversationInEmailStore({
+						conversationParams: { id: '20' },
+						messageGeneratorParams: [{ id: '1', tags: ['1'] }]
+					})
+				);
+				createSoapAPIInterceptor<ConvActionRequest>('ConvAction');
+				const {
+					result: { current: descriptor },
+					user
+				} = setupHook(useConvApplyTagSubDescriptors, {
+					initialProps: [{ ids: ['20', '21'], folderId: FOLDERS.INBOX, conversationTags: ['1'] }]
+				});
+				act(() => {
+					descriptor[0].execute();
+				});
+				await screen.findByText('"Client" tag removed');
+
+				const undo = createSoapAPIInterceptor<ConvActionRequest>('ConvAction');
+				await user.click(screen.getByRole('button', { name: /undo/i }));
+
+				expect((await undo).action).toEqual(
+					expect.objectContaining({ id: '20,21', op: 'tag', tn: 'Client' })
+				);
 			});
 		});
 	});

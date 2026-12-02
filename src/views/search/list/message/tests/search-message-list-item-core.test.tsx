@@ -91,7 +91,7 @@ describe('SearchMessageListItemCore', () => {
 			await user.hover(screen.getByText('Finance'));
 
 			expect(
-				await screen.findByText(`Finance · Tag from ${SHARED_FOLDER_OWNER}'s folder`)
+				await screen.findByText(`Finance (from ${SHARED_FOLDER_OWNER}'s folder)`)
 			).toBeVisible();
 		});
 
