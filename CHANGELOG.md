@@ -1,3 +1,7 @@
+## <small>1.53.7 (2026-12-01)</small>
+
+* fix(editor): keep the composer responsive when replying to long threads ([e39f917](https://github.com/zextras/carbonio-mails-ui/commit/e39f917))
+
 ## <small>1.53.6 (2026-12-01)</small>
 
 * fix(CO-4560): keep the open message when the first reply arrives in a single-message conversation (# ([a30c4e7](https://github.com/zextras/carbonio-mails-ui/commit/a30c4e7)), closes [#1444](https://github.com/zextras/carbonio-mails-ui/issues/1444)
