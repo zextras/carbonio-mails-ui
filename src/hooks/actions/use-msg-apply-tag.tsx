@@ -3,19 +3,16 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 
-import { Tag, useSortedTagsArray } from '@zextras/carbonio-ui-commons';
-import { ErrorSoapBodyResponse } from '@zextras/carbonio-ui-soap-lib';
+import { useSortedTagsArray } from '@zextras/carbonio-ui-commons';
 import { map } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
-import { MessageActionsDescriptors, TIMEOUTS } from 'constants/index';
+import { MessageActionsDescriptors } from 'constants/index';
 import { isSpam } from 'helpers/folders';
-import { useUiUtilities } from 'hooks/use-ui-utilities';
-import { msgActionEmailStoreAction } from 'store/emails/actions/msg-action-action';
+import { useTagPillActions } from 'hooks/use-tag-pill-actions';
 import { UIActionAggregator, UIActionDescriptor } from 'types/actions';
-import { MsgActionOperation, MsgActionResponse } from 'types/soap/msg-action';
 
 export const useMsgApplyTagSubDescriptors = ({
 	ids,
@@ -26,76 +23,21 @@ export const useMsgApplyTagSubDescriptors = ({
 	messageTags: Array<string>;
 	folderId: string;
 }): UIActionDescriptor[] => {
-	const { createSnackbar } = useUiUtilities();
-	const [t] = useTranslation();
 	const tags = useSortedTagsArray();
-
-	const getTagOperationDetails = useCallback(
-		(
-			isTagIncluded: boolean,
-			tag: Tag
-		): { operation: MsgActionOperation; icon: string; snackbarSuccessLabel: string } => {
-			const operation = isTagIncluded ? '!tag' : 'tag';
-			const icon = isTagIncluded ? 'TagOutline' : 'Tag';
-			const snackbarSuccessLabel = isTagIncluded
-				? t('snackbar.tag_removed', {
-						tag: tag.name,
-						defaultValue: '"{{tag}}" tag removed'
-					})
-				: t('snackbar.tag_applied', {
-						tag: tag.name,
-						defaultValue: '"{{tag}}" tag applied'
-					});
-
-			return { operation, icon, snackbarSuccessLabel };
-		},
-		[t]
-	);
-
-	const canExecute = (id: string): boolean => !isSpam(id);
-
-	const handleApiResponse = useCallback(
-		async (
-			response: MsgActionResponse | ErrorSoapBodyResponse,
-			snackbarSuccessLabel: string
-		): Promise<void> => {
-			if (!('Fault' in response)) {
-				createSnackbar({
-					key: 'tag',
-					replace: true,
-					hideButton: true,
-					severity: 'info',
-					label: snackbarSuccessLabel,
-					autoHideTimeout: TIMEOUTS.SNACKBAR_DEFAULT_TIMEOUT
-				});
-			} else {
-				createSnackbar({
-					key: 'tag',
-					replace: true,
-					severity: 'error',
-					label: t('label.error_try_again', 'Something went wrong, please try again'),
-					autoHideTimeout: TIMEOUTS.SNACKBAR_DEFAULT_TIMEOUT,
-					hideButton: true
-				});
-			}
-		},
-		[createSnackbar, t]
-	);
+	// The same feedback as the tags of the list and the reading pane: removed with Undo, or applied
+	const { toggleMenuTag } = useTagPillActions({ kind: 'message', ids });
 
 	const tagActions = useMemo(
 		() =>
 			map(tags, (tag) => {
 				const isTagIncluded = !!messageTags?.includes(tag.id);
+				const icon = isTagIncluded ? 'TagOutline' : 'Tag';
 
-				const { operation, icon, snackbarSuccessLabel } = getTagOperationDetails(
-					isTagIncluded,
-					tag
-				);
+				const canExecute = (): boolean => !isSpam(folderId);
 
-				const execute = async (): Promise<void> => {
-					if (canExecute(folderId)) {
-						const res = await msgActionEmailStoreAction({ operation, ids, tagName: tag.name });
-						handleApiResponse(res, snackbarSuccessLabel);
+				const execute = (): void => {
+					if (canExecute()) {
+						toggleMenuTag(tag, isTagIncluded);
 					}
 				};
 
@@ -106,10 +48,10 @@ export const useMsgApplyTagSubDescriptors = ({
 					color: tag.color,
 					rgb: tag.rgb,
 					execute,
-					canExecute: () => canExecute(folderId)
+					canExecute
 				};
 			}),
-		[folderId, getTagOperationDetails, handleApiResponse, ids, messageTags, tags]
+		[folderId, messageTags, tags, toggleMenuTag]
 	);
 	return useMemo(() => tagActions, [tagActions]);
 };
