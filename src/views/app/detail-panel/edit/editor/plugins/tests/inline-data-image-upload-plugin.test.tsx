@@ -516,6 +516,34 @@ describe('InlineDataImageUploadPlugin', () => {
 		});
 	});
 
+	describe('image of this draft whose attachment is gone', () => {
+		it('is removed instead of downloading the part which now has the same number', async () => {
+			const addInlineAttachments = vi.fn() as unknown as AddInlineAttachments;
+			mockEditorAttachments(addInlineAttachments);
+			const fetchMock = mockFetchImage();
+
+			// The url is the one of a part of this very draft, the cid is not an attachment any more
+			const editorId = setupEditorWith(
+				`<p>text<img src="${DOWNLOAD_URL}" data-pnsrc="cid:${CONTENT_ID}" alt="Deleted" /></p>`
+			);
+			act(() => {
+				useEditorsStore.getState().setDid(editorId, MESSAGE_ID);
+			});
+			const editorElement = screen.getByTestId(EDITOR_TESTID);
+			await within(editorElement).findByRole('img');
+
+			act(() => {
+				useEditorsStore.getState().setIsDirty(editorId, true);
+			});
+
+			await waitFor(() => {
+				expect(within(editorElement).queryByRole('img')).not.toBeInTheDocument();
+			});
+			expect(fetchMock).not.toHaveBeenCalled();
+			expect(addInlineAttachments).not.toHaveBeenCalled();
+		});
+	});
+
 	describe('when the images would exceed the maximum message size', () => {
 		const SNACKBAR_LABEL = 'error.inline_images_exceed_max_size';
 

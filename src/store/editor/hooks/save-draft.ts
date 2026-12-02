@@ -20,6 +20,7 @@ import {
 	computeDraftSaveAllowedStatus,
 	useEditorDraftSaveAllowedStatus
 } from 'store/editor/hooks/statuses';
+import { forgetPersistedInlineImages } from 'store/editor/inline-image-graveyard';
 import { reconcileAttachmentsAfterSave } from 'store/editor/reconcile-attachments';
 import { useEditorsStore } from 'store/editor/store';
 import { saveDraftEmailStoreAction } from 'store/emails/actions/save-draft-action';
@@ -207,14 +208,14 @@ export const useSaveDraftFromEditor = (
 
 					const currentEditor = getEditor({ id: editorId });
 					if (currentEditor) {
-						useEditorsStore.getState().setAttachments(
-							editorId,
-							reconcileAttachmentsAfterSave({
-								sent: sentAttachments,
-								current: currentEditor,
-								saved: buildSavedAttachments(mailMessage)
-							})
-						);
+						const reconciledAttachments = reconcileAttachmentsAfterSave({
+							sent: sentAttachments,
+							current: currentEditor,
+							saved: buildSavedAttachments(mailMessage)
+						});
+						useEditorsStore.getState().setAttachments(editorId, reconciledAttachments);
+						// The draft holds these images now: the server has them, no need to keep the files
+						forgetPersistedInlineImages(editorId, reconciledAttachments.savedAttachments);
 					}
 
 					useEditorsStore.getState().setDraftSaveProcessStatus(editorId, {

@@ -3,11 +3,11 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $dfs } from '@lexical/utils';
-import { $getNodeByKey, type LexicalEditor, type NodeKey } from 'lexical';
+import { $getNodeByKey, HISTORIC_TAG, type LexicalEditor, type NodeKey } from 'lexical';
 
 import { registerInlineImageConverter } from './inline-image-conversion-registry';
 import { $isImageNode } from './nodes/image-node';
@@ -29,6 +29,7 @@ import { useInlineImagesSizeGuard } from 'hooks/use-inline-images-size-guard';
 import { composeCidUrlFromContentId } from 'store/editor/editor-transformations';
 import { useEditorIsDirty } from 'store/editor/hooks/statuses';
 import { useEditorAttachments } from 'store/editor/index';
+import { getBuriedInlineImage, isInlineImageBuried } from 'store/editor/inline-image-graveyard';
 import { useEditorsStore } from 'store/editor/store';
 import { MailsEditorV2 } from 'types/editor';
 
@@ -43,9 +44,28 @@ type PendingImage = {
 	 * `data-uri`: the image is embedded in the markup.
 	 * `foreign-service-url`: the image is served by the download service from a
 	 * part which does not belong to this message, e.g. copied from another email.
+	 * `discarded`: the image was deleted and came back with an undo: its attachment is gone,
+	 * but the bytes are kept aside.
+	 * `unrecoverable`: same, but nothing is kept: it is a part of the draft the way the draft is
+	 * now, which is not the part the image was, so it must not be downloaded.
 	 */
-	origin: 'data-uri' | 'foreign-service-url';
+	origin: 'data-uri' | 'foreign-service-url' | 'discarded' | 'unrecoverable';
+	cidUrl?: string;
 };
+
+type ImageLookups = {
+	isBuried: (cidUrl: string) => boolean;
+	isOwnDraftUrl: (src: string) => boolean;
+};
+
+/** The id of the message whose part a download service url points at. */
+function getDownloadServiceUrlMessageId(src: string): string | null {
+	try {
+		return new URL(src, window.location.origin).searchParams.get('id');
+	} catch {
+		return null;
+	}
+}
 
 /**
  * Collects the images which are not backed by an attachment of this message and
@@ -54,17 +74,26 @@ type PendingImage = {
  */
 function $collectPendingImages(
 	attemptedKeys: Set<NodeKey>,
-	isTrackedCidUrl: (cidUrl: string | undefined) => boolean
+	isTrackedCidUrl: (cidUrl: string | undefined) => boolean,
+	{ isBuried, isOwnDraftUrl }: ImageLookups
 ): Array<PendingImage> {
 	return $dfs().reduce<Array<PendingImage>>((pending, { node }) => {
 		if (!$isImageNode(node) || attemptedKeys.has(node.getKey())) {
 			return pending;
 		}
 		const src = node.getSrc();
-		if (isDataImageUri(src)) {
+		const cidUrl = node.getCidUrl();
+		const isTracked = isTrackedCidUrl(cidUrl);
+		if (cidUrl && !isTracked && isBuried(cidUrl)) {
+			pending.push({ key: node.getKey(), src, origin: 'discarded', cidUrl });
+		} else if (isDataImageUri(src)) {
 			pending.push({ key: node.getKey(), src, origin: 'data-uri' });
-		} else if (isDownloadServicedUrl(src) && !isTrackedCidUrl(node.getCidUrl())) {
-			pending.push({ key: node.getKey(), src, origin: 'foreign-service-url' });
+		} else if (isDownloadServicedUrl(src) && !isTracked) {
+			pending.push({
+				key: node.getKey(),
+				src,
+				origin: cidUrl && isOwnDraftUrl(src) ? 'unrecoverable' : 'foreign-service-url'
+			});
 		}
 		return pending;
 	}, []);
@@ -77,13 +106,20 @@ function repointImageNode(
 	src: string,
 	cidUrl: string | undefined
 ): void {
-	editor.update(() => {
-		const node = $getNodeByKey(key);
-		if ($isImageNode(node)) {
-			node.setSrc(src);
-			node.setCidUrl(cidUrl);
-		}
-	});
+	editor.update(
+		() => {
+			const node = $getNodeByKey(key);
+			if ($isImageNode(node)) {
+				node.setSrc(src);
+				node.setCidUrl(cidUrl);
+			}
+		},
+		// Not a step of the user: recorded, the next Ctrl+Z would undo the swap and the image, which
+		// has no attachment any more, would be uploaded again, over and over. HISTORIC_TAG is what
+		// the history plugin itself puts on the changes it applies, which it does not record. Unlike
+		// `history-merge`, the change still reaches the store through the OnChangePlugin
+		{ tag: HISTORIC_TAG }
+	);
 }
 
 /**
@@ -158,6 +194,11 @@ export const InlineDataImageUploadPlugin = ({
 	/** Forgets an image waiting for the draft save and discards its inline attachment. */
 	const abandon = useCallback(
 		(contentId: string): void => {
+			const key = pendingRef.current.get(contentId);
+			if (key !== undefined) {
+				// the node may come back with an undo, and has to be looked at again
+				attemptedKeysRef.current.delete(key);
+			}
 			pendingRef.current.delete(contentId);
 			const cidUrl = composeCidUrlFromContentId(contentId);
 			if (cidUrl) {
@@ -183,6 +224,32 @@ export const InlineDataImageUploadPlugin = ({
 		removedContentIds.forEach(abandon);
 	}, [abandon, editor]);
 
+	/** Drops the images whose bytes are lost: a cid which will never exist must not be sent. */
+	const removeNodes = useCallback(
+		(keys: Array<NodeKey>): void => {
+			editor.update(
+				() => {
+					keys.forEach((key) => $getNodeByKey(key)?.remove());
+				},
+				{ tag: HISTORIC_TAG }
+			);
+		},
+		[editor]
+	);
+
+	const lookups = useMemo<ImageLookups>(
+		() => ({
+			isBuried: (cidUrl): boolean => isInlineImageBuried(editorId, cidUrl),
+			// The url of the part of this very draft: the parts are renumbered at every save, so the
+			// url of an image which is not an attachment any more points to another part, or to none
+			isOwnDraftUrl: (src): boolean => {
+				const draftId = useEditorsStore.getState().editors[editorId]?.did;
+				return draftId !== undefined && getDownloadServiceUrlMessageId(src) === draftId;
+			}
+		}),
+		[editorId]
+	);
+
 	const upload = useCallback(
 		(files: Array<File>, keys: Array<NodeKey>): void => {
 			// Same limit as the images picked or pasted by the user: the message
@@ -190,9 +257,12 @@ export const InlineDataImageUploadPlugin = ({
 			// or of its attachments. The images are dropped, instead of being left as
 			// `data:` URIs, which would only postpone the failure to the send.
 			if (!canAddInlineImages(files)) {
-				editor.update(() => {
-					keys.forEach((key) => $getNodeByKey(key)?.remove());
-				});
+				editor.update(
+					() => {
+						keys.forEach((key) => $getNodeByKey(key)?.remove());
+					},
+					{ tag: HISTORIC_TAG }
+				);
 				return;
 			}
 			const failedUploads = new Map<string, { key: NodeKey; contentId: string }>();
@@ -206,9 +276,12 @@ export const InlineDataImageUploadPlugin = ({
 					if (!failed) {
 						return;
 					}
-					editor.update(() => {
-						$getNodeByKey(failed.key)?.remove();
-					});
+					editor.update(
+						() => {
+							$getNodeByKey(failed.key)?.remove();
+						},
+						{ tag: HISTORIC_TAG }
+					);
 					abandon(failed.contentId);
 				}
 			});
@@ -259,7 +332,10 @@ export const InlineDataImageUploadPlugin = ({
 	const fetchAndUpload = useCallback(
 		(images: Array<PendingImage>): void => {
 			const task: Promise<void> = Promise.all(
-				images.map(({ src }) => {
+				images.map(({ src, origin, cidUrl }) => {
+					if (origin === 'discarded' && cidUrl) {
+						return getBuriedInlineImage(editorId, cidUrl);
+					}
 					uploadCountRef.current += 1;
 					const index = uploadCountRef.current;
 					return fetchImageAsFile(src, (mimeType) => getInlineImageFileName(mimeType, index));
@@ -271,12 +347,23 @@ export const InlineDataImageUploadPlugin = ({
 						.read(() => images.map(({ key }) => $getNodeByKey(key) !== null));
 					const files: Array<File> = [];
 					const keys: Array<NodeKey> = [];
+					const lostKeys: Array<NodeKey> = [];
 					fetchedFiles.forEach((file, index) => {
-						if (file && stillInEditor[index]) {
+						if (!stillInEditor[index]) {
+							return;
+						}
+						if (file) {
 							files.push(file);
 							keys.push(images[index].key);
+						} else if (images[index].origin === 'discarded') {
+							// The bytes of a deleted image are gone: the image would be sent as a cid which
+							// does not exist
+							lostKeys.push(images[index].key);
 						}
 					});
+					if (lostKeys.length > 0) {
+						removeNodes(lostKeys);
+					}
 					if (files.length > 0) {
 						upload(files, keys);
 					}
@@ -286,13 +373,13 @@ export const InlineDataImageUploadPlugin = ({
 				});
 			fetchesRef.current.add(task);
 		},
-		[editor, upload]
+		[editor, editorId, removeNodes, upload]
 	);
 
 	const convert = useCallback((): void => {
 		const pending = editor
 			.getEditorState()
-			.read(() => $collectPendingImages(attemptedKeysRef.current, isTrackedCidUrl));
+			.read(() => $collectPendingImages(attemptedKeysRef.current, isTrackedCidUrl, lookups));
 		if (pending.length === 0) {
 			return;
 		}
@@ -315,11 +402,18 @@ export const InlineDataImageUploadPlugin = ({
 			upload(files, keys);
 		}
 
-		const copiedImages = pending.filter(({ origin }) => origin === 'foreign-service-url');
-		if (copiedImages.length > 0) {
-			fetchAndUpload(copiedImages);
+		const unrecoverableImages = pending.filter(({ origin }) => origin === 'unrecoverable');
+		if (unrecoverableImages.length > 0) {
+			removeNodes(unrecoverableImages.map(({ key }) => key));
 		}
-	}, [editor, fetchAndUpload, isTrackedCidUrl, upload]);
+
+		const imagesToDownload = pending.filter(
+			({ origin }) => origin === 'foreign-service-url' || origin === 'discarded'
+		);
+		if (imagesToDownload.length > 0) {
+			fetchAndUpload(imagesToDownload);
+		}
+	}, [editor, fetchAndUpload, isTrackedCidUrl, lookups, removeNodes, upload]);
 
 	// Trigger: the first real change to the message.
 	useEffect(() => {
@@ -367,6 +461,9 @@ export const InlineDataImageUploadPlugin = ({
 				);
 			}
 			pendingRef.current.delete(contentId);
+			// Done with this node: a later undo can bring back an older state of it, which has to be
+			// looked at again
+			attemptedKeysRef.current.delete(key);
 		});
 		if (pendingRef.current.size === 0) {
 			releaseWaiters();

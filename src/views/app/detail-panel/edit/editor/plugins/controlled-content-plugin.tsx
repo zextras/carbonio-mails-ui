@@ -27,8 +27,12 @@ import {
 
 import { parseHtmlForImport } from './parse-html-for-import';
 import { createSerializedHtmlCache } from './serialized-html-cache';
+import { extractContentIdsFromHtml } from 'commons/content-id-utils';
 import { UserPreferenceStyle } from 'helpers/user-preference-styles';
-import { replaceCidUrlWithServiceUrl } from 'store/editor/editor-transformations';
+import {
+	composeCidUrlFromContentId,
+	replaceCidUrlWithServiceUrl
+} from 'store/editor/editor-transformations';
 import { useSaveDraftFromEditor } from 'store/editor/hooks/save-draft';
 import { useEditorSetDirty } from 'store/editor/hooks/statuses';
 import { useEditorAttachments, useEditorsStore, useInitialFocusTarget } from 'store/editor/index';
@@ -187,11 +191,13 @@ export const ControlledContentPlugin = ({
 			lastEmittedHtmlRef.current = richText;
 			currentHtmlRef.current = richText;
 
-			keepOnlyInlineAttachments(usedCids);
+			// First the images deleted now: their attachments are kept aside for the undo, which
+			// `keepOnlyInlineAttachments` (that prunes without any memory of the previous body) would not do
 			const removedCids = previousCidsRef.current.filter((cidUrl) => !usedCids.includes(cidUrl));
 			if (removedCids.length > 0) {
 				discardInlineAttachments(removedCids);
 			}
+			keepOnlyInlineAttachments(usedCids);
 			previousCidsRef.current = usedCids;
 
 			useEditorsStore.getState().setText(editorId, { plainText, richText });
@@ -269,6 +275,12 @@ export const ControlledContentPlugin = ({
 		);
 
 		currentHtmlRef.current = incoming;
+		// The body loaded from the store does not reach `onChange` (it is a history-merge update): its
+		// images are the baseline against which the first deletion is detected
+		previousCidsRef.current = extractContentIdsFromHtml(incoming).flatMap((contentId) => {
+			const cidUrl = composeCidUrlFromContentId(contentId);
+			return cidUrl ? [cidUrl] : [];
+		});
 	}, [initialFocusTarget, editor, editorId, storeRichText]);
 
 	return <OnChangePlugin onChange={onChange} ignoreSelectionChange />;

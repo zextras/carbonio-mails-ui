@@ -13,6 +13,7 @@ import {
 	filterSavedInlineAttachment,
 	filterUnsavedInlineAttachment
 } from 'store/editor/editor-utils';
+import { clearInlineImages } from 'store/editor/inline-image-graveyard';
 import {
 	AttachmentUploadProcessStatus,
 	SavedAttachment,
@@ -35,6 +36,7 @@ export const useEditorsStore = create<EditorsStateTypeV2>()(
 				);
 			},
 			deleteEditor: (id: MailsEditorV2['id']): void => {
+				clearInlineImages(id);
 				set(
 					produce((state: EditorsStateTypeV2) => {
 						delete state.editors[id];

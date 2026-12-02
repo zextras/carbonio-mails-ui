@@ -17,6 +17,7 @@ import {
 import { TIMEOUTS } from 'constants/index';
 import { composeAttachmentDownloadUrl } from 'helpers/attachments';
 import { getUploadErrorMessage, UploadErrorInfo } from 'helpers/compose-errors';
+import { fetchImageAsFile } from 'helpers/inline-images';
 import { useUiUtilities } from 'hooks/use-ui-utilities';
 import { composeCidUrlFromContentId } from 'store/editor/editor-transformations';
 import {
@@ -27,6 +28,12 @@ import {
 import { getEditor } from 'store/editor/hooks/editors';
 import { SaveDraftOptions, useSaveDraftFromEditor } from 'store/editor/hooks/save-draft';
 import { useEditorSetDirty } from 'store/editor/hooks/statuses';
+import {
+	buryInlineImage,
+	canBuryInlineImage,
+	getPendingInlineImage,
+	rememberPendingInlineImage
+} from 'store/editor/inline-image-graveyard';
 import { useEditorsStore } from 'store/editor/store';
 import {
 	AttachmentUploadProcessStatus,
@@ -345,7 +352,15 @@ export const useEditorAttachments = (editorId: MailsEditorV2['id']): EditorAttac
 			}
 		};
 
-		return addAndSaveGenericAttachments(files, true, customizedCallbacks);
+		const unsavedAttachments = addAndSaveGenericAttachments(files, true, customizedCallbacks);
+		// The upload is consumed by the draft save and the image is deleted from the draft by the next
+		// save which does not include it: the file is what lets the undo of the body bring it back
+		unsavedAttachments.forEach(({ contentId }, index) => {
+			if (contentId) {
+				rememberPendingInlineImage(editorId, contentId, files[index]);
+			}
+		});
+		return unsavedAttachments;
 	};
 	const keepOnlyInlineAttachments = (usedCids: string[]): void => {
 		const editor = getEditor({ id: editorId });
@@ -376,10 +391,26 @@ export const useEditorAttachments = (editorId: MailsEditorV2['id']): EditorAttac
 		};
 
 		editor.unsavedAttachments.filter(isDiscarded).forEach((att) => {
+			// an upload which failed has nothing to bring back
+			if (att.contentId && att.uploadStatus?.status !== 'aborted') {
+				const file = getPendingInlineImage(editorId, att.contentId);
+				file && buryInlineImage(editorId, att.contentId, file, file.size);
+			}
 			att.uploadId && useEditorsStore.getState().removeUnsavedAttachment(editorId, att.uploadId);
 		});
 		const discardedSaved = editor.savedAttachments.filter(isDiscarded);
 		discardedSaved.forEach((att) => {
+			if (att.contentId && canBuryInlineImage(att.size)) {
+				// the file is still known while the draft has just persisted it. Otherwise it is downloaded
+				// right now: the next save deletes the part from the draft on the server
+				buryInlineImage(
+					editorId,
+					att.contentId,
+					getPendingInlineImage(editorId, att.contentId) ??
+						fetchImageAsFile(composeAttachmentDownloadUrl(att), () => att.filename),
+					att.size
+				);
+			}
 			useEditorsStore.getState().removeSavedAttachment(editorId, att.partName);
 		});
 		takeOutOfEditorSize(editorId, discardedSaved);

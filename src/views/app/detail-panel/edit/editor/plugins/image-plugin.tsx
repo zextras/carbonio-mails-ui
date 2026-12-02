@@ -18,6 +18,7 @@ import {
 	$isTextNode,
 	$setSelection,
 	COMMAND_PRIORITY_EDITOR,
+	HISTORIC_TAG,
 	COMMAND_PRIORITY_LOW,
 	createCommand,
 	DRAGOVER_COMMAND,
@@ -294,10 +295,10 @@ export const ImagePlugin = (): null => {
 				editor.registerCommand<ReplaceInlineImageSrcPayload>(
 					REPLACE_INLINE_IMAGE_SRC_COMMAND,
 					({ cidUrl, src }) => {
-						// Not tagged as `history-merge`, so that the change reaches the
-						// store through the OnChangePlugin and the persisted html holds the
-						// download url instead of the local preview one.
-						editor.update(() => $setImageNodesSrcByCidUrl(cidUrl, src));
+						// Neither a step of the user (see `repointImageNode`: it would trap the undo), nor tagged
+						// as `history-merge`, so that the change reaches the store through the OnChangePlugin and
+						// the persisted html holds the download url instead of the local preview one.
+						editor.update(() => $setImageNodesSrcByCidUrl(cidUrl, src), { tag: HISTORIC_TAG });
 						return true;
 					},
 					COMMAND_PRIORITY_EDITOR
