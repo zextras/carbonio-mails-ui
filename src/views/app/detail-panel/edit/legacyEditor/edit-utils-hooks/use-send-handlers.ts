@@ -20,6 +20,9 @@ import {
 	useEditorDraftSave,
 	useEditorSend
 } from 'store/editor';
+import { getEditor } from 'store/editor/hooks/editors';
+import { isDraftSaveRunning, waitForDraftSaveComplete } from 'store/editor/hooks/save-draft';
+import { computeDraftSaveAllowedStatus } from 'store/editor/hooks/statuses';
 import { EditViewClosingReasons } from 'types/editor';
 import { SoapSendMsgFault } from 'types/soap/send-msg';
 
@@ -131,11 +134,60 @@ export const useSendHandlers = (
 		sendMessage
 	]);
 
+	const showNotScheduled = useCallback((): void => {
+		// replaces the generic error of the failed draft save
+		createSnackbar({
+			key: 'save-draft',
+			replace: true,
+			severity: 'error',
+			label: t(
+				'messages.snackbar.send_later_not_scheduled',
+				'The message was not scheduled, please try again'
+			),
+			autoHideTimeout: TIMEOUTS.SNACKBAR_DEFAULT_TIMEOUT,
+			hideButton: true
+		});
+	}, [createSnackbar]);
+
+	const onSendLaterError = useCallback((): void => {
+		// the time would schedule the message on the next save or send, while it reads as not scheduled
+		setAutoSendTime(undefined);
+		showNotScheduled();
+		createEditBoard({
+			action: EditViewActions.RESUME,
+			actionTargetId: editorId
+		});
+	}, [editorId, setAutoSendTime, showNotScheduled]);
+
+	const saveScheduledDraft = useCallback(
+		(): void =>
+			saveDraft({
+				onComplete: () => deleteEditor({ id: editorId }),
+				onError: onSendLaterError
+			}),
+		[editorId, onSendLaterError, saveDraft]
+	);
+
 	const onSendLaterClick = useCallback(
 		(scheduledTime: number): void => {
 			const onConfirmCallback = async (): Promise<void> => {
+				if (isDraftSaveRunning(editorId)) {
+					setAutoSendTime(scheduledTime);
+					close(EDIT_VIEW_CLOSING_REASONS.MESSAGE_SEND_SCHEDULED);
+					// the running save would refuse this one: start it once that save ends
+					await waitForDraftSaveComplete(editorId);
+					saveScheduledDraft();
+					return;
+				}
+				const editor = getEditor({ id: editorId });
+				if (editor && !computeDraftSaveAllowedStatus(editor).allowed) {
+					// the board is still open: no need to close and reopen it
+					showNotScheduled();
+					return;
+				}
 				setAutoSendTime(scheduledTime);
-				saveDraft();
+				// started before closing: closing the editor may save the dirty draft, which would refuse this one
+				saveScheduledDraft();
 				close(EDIT_VIEW_CLOSING_REASONS.MESSAGE_SEND_SCHEDULED);
 			};
 			checkSubjectAndAttachment({
@@ -146,7 +198,16 @@ export const useSendHandlers = (
 				closeModal
 			});
 		},
-		[close, closeModal, createModal, editorId, hasStandardAttachments, saveDraft, setAutoSendTime]
+		[
+			close,
+			closeModal,
+			createModal,
+			editorId,
+			hasStandardAttachments,
+			saveScheduledDraft,
+			setAutoSendTime,
+			showNotScheduled
+		]
 	);
 
 	return { onSendClick, onSendLaterClick };
