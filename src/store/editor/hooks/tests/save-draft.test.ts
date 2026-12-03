@@ -85,6 +85,20 @@ describe('useEditorDraftSave', () => {
 			await vi.advanceTimersByTimeAsync(100);
 			expect(saveDraftApi.getCalledTimes()).toBe(1);
 		});
+
+		it('calls onError once when the request fails', async () => {
+			const { editor } = setupSaveDraftTest();
+			const { result: hookResult } = setupHook(useSaveDraftFromEditor, {
+				initialProps: [editor.id]
+			});
+			createAPIInterceptor('post', '/service/soap/SaveDraftRequest', HttpResponse.error());
+			const onError = vi.fn();
+
+			act(() => hookResult.current.immediateSaveDraft({ onError }));
+			await vi.advanceTimersByTimeAsync(100);
+
+			expect(onError).toHaveBeenCalledTimes(1);
+		});
 	});
 	describe('Debounced save draft', () => {
 		it('calls the SaveDraft after 2s by default', async () => {

@@ -153,12 +153,7 @@ export const useSaveDraftFromEditor = (
 					options?.onComplete?.();
 				})
 				.catch((err) => {
-					useEditorsStore.getState().setDraftSaveProcessStatus(editorId, {
-						status: 'aborted',
-						abortReason: err
-					});
-					handleError(err);
-					options?.onError?.(err);
+					handleError(String(err));
 				});
 
 			useEditorsStore.getState().setDraftSaveProcessStatus(editorId, {
