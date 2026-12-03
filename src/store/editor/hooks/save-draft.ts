@@ -77,6 +77,38 @@ function getDraftSaveDelay(): number {
 }
 
 /**
+ * Tells whether a draft save is running for the given editor
+ * @param editorId
+ */
+export const isDraftSaveRunning = (editorId: MailsEditorV2['id']): boolean =>
+	useEditorsStore.getState().editors[editorId]?.draftSaveProcessStatus?.status === 'running';
+
+/**
+ * Resolves when no draft save is running for the given editor
+ * @param editorId
+ */
+export const waitForDraftSaveComplete = (editorId: MailsEditorV2['id']): Promise<void> =>
+	new Promise<void>((resolve) => {
+		if (!isDraftSaveRunning(editorId)) {
+			resolve();
+			return;
+		}
+		const unsubscribe = useEditorsStore.subscribe((state) => {
+			const newStatus = state.editors[editorId]?.draftSaveProcessStatus?.status;
+			if (newStatus !== 'running') {
+				unsubscribe();
+				resolve();
+			}
+		});
+		const statusAfterSubscribe =
+			useEditorsStore.getState().editors[editorId]?.draftSaveProcessStatus?.status;
+		if (statusAfterSubscribe !== 'running') {
+			unsubscribe();
+			resolve();
+		}
+	});
+
+/**
  *
  * @param editorId
  * @param options
@@ -99,7 +131,9 @@ export const useSaveDraftFromEditor = (
 				return;
 			}
 
-			if (!computeDraftSaveAllowedStatus(editor).allowed) {
+			const allowedStatus = computeDraftSaveAllowedStatus(editor);
+			if (!allowedStatus.allowed) {
+				options?.onError?.(allowedStatus.reason ?? '');
 				return;
 			}
 

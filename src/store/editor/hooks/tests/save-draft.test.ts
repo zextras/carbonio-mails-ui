@@ -16,6 +16,7 @@ import {
 import { setupEditorStore } from '__test__/generators/editor-store';
 import { generateNewMessageEditor } from 'store/editor/editor-generators';
 import { useEditorDraftSave, useSaveDraftFromEditor } from 'store/editor/hooks/save-draft';
+import { useEditorsStore } from 'store/editor/store';
 import { MailsEditorV2 } from 'types/editor';
 
 const setSaveDraftDelaySetting = (value: string | undefined): void => {
@@ -97,6 +98,22 @@ describe('useEditorDraftSave', () => {
 			act(() => hookResult.current.immediateSaveDraft({ onError }));
 			await vi.advanceTimersByTimeAsync(100);
 
+			expect(onError).toHaveBeenCalledTimes(1);
+		});
+
+		it('calls onError without saving when a save is already running', async () => {
+			const { editor } = setupSaveDraftTest();
+			useEditorsStore.getState().setDraftSaveProcessStatus(editor.id, { status: 'running' });
+			const { result: hookResult } = setupHook(useSaveDraftFromEditor, {
+				initialProps: [editor.id]
+			});
+			const { saveDraftApi } = setupSaveDraftApi();
+			const onError = vi.fn();
+
+			act(() => hookResult.current.immediateSaveDraft({ onError }));
+			await vi.advanceTimersByTimeAsync(100);
+
+			expect(saveDraftApi.getCalledTimes()).toBe(0);
 			expect(onError).toHaveBeenCalledTimes(1);
 		});
 	});

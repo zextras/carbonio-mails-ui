@@ -11,6 +11,7 @@ import { find } from 'lodash';
 import { sendMsgFromEditor } from 'api/send-msg';
 import { createCancelableTimer } from 'helpers/timers';
 import { getEditor } from 'store/editor/hooks/editors';
+import { waitForDraftSaveComplete } from 'store/editor/hooks/save-draft';
 import { computeSendAllowedStatus, useEditorSendAllowedStatus } from 'store/editor/hooks/statuses';
 import { useEditorsStore } from 'store/editor/store';
 import { EditorOperationAllowedStatus, MailsEditorV2 } from 'types/editor';
@@ -29,28 +30,6 @@ export type SendMessageOptions = {
 export type SendMessageResult = {
 	cancel?: () => void;
 };
-
-const waitForDraftSaveComplete = (editorId: MailsEditorV2['id']): Promise<void> =>
-	new Promise<void>((resolve) => {
-		const status = useEditorsStore.getState().editors[editorId]?.draftSaveProcessStatus?.status;
-		if (status !== 'running') {
-			resolve();
-			return;
-		}
-		const unsubscribe = useEditorsStore.subscribe((state) => {
-			const newStatus = state.editors[editorId]?.draftSaveProcessStatus?.status;
-			if (newStatus !== 'running') {
-				unsubscribe();
-				resolve();
-			}
-		});
-		const statusAfterSubscribe =
-			useEditorsStore.getState().editors[editorId]?.draftSaveProcessStatus?.status;
-		if (statusAfterSubscribe !== 'running') {
-			unsubscribe();
-			resolve();
-		}
-	});
 
 /**
  * Issues the send request to the server and updates the editor status according to the outcome.
