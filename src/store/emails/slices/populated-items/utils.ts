@@ -120,7 +120,13 @@ function updateMessages(
 				if (message.isComplete) {
 					populatedItemsSlice.messages[message.id] = message; // Replace
 				} else {
-					populatedItemsSlice.messages[message.id] = merge(existingMessage, message); // Merge
+					// the participants of a message are all its current ones (e.g. the response of a draft saved
+					// again): merged index by index, the stored ones the message no longer has would be kept
+					const { participants, ...messageFields } = message;
+					const mergedMessage = merge(existingMessage, messageFields);
+					populatedItemsSlice.messages[message.id] = participants?.length
+						? { ...mergedMessage, participants }
+						: mergedMessage;
 				}
 
 				// Update the status if the message is complete
