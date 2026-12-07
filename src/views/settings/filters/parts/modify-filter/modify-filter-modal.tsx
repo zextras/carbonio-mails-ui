@@ -35,7 +35,7 @@ import DefaultCondition from 'views/settings/filters/parts/create-filters-condit
 import { FilterActionsPanel } from 'views/settings/filters/parts/filter-actions-panel';
 import { FilterConditionsPanel } from 'views/settings/filters/parts/filter-conditions-panel';
 import { findRowKey, getTestComponent } from 'views/settings/filters/parts/get-test-component';
-import { getButtonInfo, mergeRowsByKind } from 'views/settings/filters/parts/utils';
+import { getButtonInfo, getSubjectTest, mergeRowsByKind } from 'views/settings/filters/parts/utils';
 import { capitalise } from 'views/sidebar/utils';
 
 /** The actions the editor shows (stop is the "do not process additional filters" checkbox) */
@@ -253,7 +253,8 @@ export const ModifyFilterModal: FC<ModifyFilterModalProps> = ({
 		if (selectedFilter) {
 			setFilterName(selectedFilter?.name);
 			setActiveFilter(selectedFilter?.active);
-			setCondition(selectedFilter?.filterTests?.[0]?.condition);
+			// a rule saved without tests comes back without a condition: the select shows "any"
+			setCondition(selectedFilter?.filterTests?.[0]?.condition ?? 'anyof');
 		}
 	}, [selectedFilter]);
 
@@ -272,7 +273,7 @@ export const ModifyFilterModal: FC<ModifyFilterModalProps> = ({
 		}
 	}, [selectedFilter, setCopyOfFilter, updateRequiredFilters]);
 
-	const previousFilterTests = useMemo(() => {
+	const previousFilterTests = useMemo((): Array<{ testName: FilterTestKind; test: FilterTest }> => {
 		// the kind stays next to the test, not inside it: whatever is inside is saved back to the server
 		const tempTests: Array<{ testName: FilterTestKind; test: FilterTest }> = [];
 		const filterTest = selectedFilter?.filterTests?.[0];
@@ -286,7 +287,8 @@ export const ModifyFilterModal: FC<ModifyFilterModalProps> = ({
 				});
 			}
 		});
-		return tempTests;
+		// a rule saved without tests gets the row of a new filter, to be filled in before saving
+		return tempTests.length > 0 ? tempTests : [{ testName: 'headerTest', test: getSubjectTest() }];
 	}, [selectedFilter]);
 
 	const modifiedNewFilters = useMemo(

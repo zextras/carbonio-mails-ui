@@ -7,6 +7,7 @@
 import {
 	findDefaultValue,
 	firstRowTest,
+	hasConditionToFillIn,
 	mergeRowsByKind
 } from 'views/settings/filters/parts/utils';
 
@@ -103,6 +104,27 @@ describe('Utils', () => {
 				negative: true
 			});
 			expect(firstRowTest(undefined)).toBeUndefined();
+		});
+	});
+	describe('hasConditionToFillIn', () => {
+		it.each([
+			['a size with a unit and no number', { sizeTest: [{ numberComparison: 'under', s: 'K' }] }],
+			[
+				'a date the picker could not read',
+				{ dateTest: [{ dateComparison: 'before', d: 'Invalid date' }] }
+			]
+		])('is true for %s', (_, tests) => {
+			expect(hasConditionToFillIn({ condition: 'anyof', ...tests })).toBe(true);
+		});
+
+		it.each([
+			['a size with a unit', { sizeTest: [{ numberComparison: 'under', s: '10K' }] }],
+			[
+				'a date as the server returns it',
+				{ dateTest: [{ dateComparison: 'before', d: 1796601600 }] }
+			]
+		])('is false for %s', (_, tests) => {
+			expect(hasConditionToFillIn({ condition: 'anyof', ...tests })).toBe(false);
 		});
 	});
 });

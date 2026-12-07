@@ -7,9 +7,15 @@
 import React from 'react';
 
 import { TFunction } from 'i18next';
-import { concat, find, forEach, isMatch, omit, reduce } from 'lodash';
+import { concat, find, flatMap, forEach, isMatch, omit, reduce } from 'lodash';
 
-import { FilterAction, FilterActions, FilterTest, FilterTestLists } from 'types/filters';
+import {
+	FilterAction,
+	FilterActions,
+	FilterTest,
+	FilterTestLists,
+	FilterTestsByKind
+} from 'types/filters';
 import { ACTION_OPTIONS } from 'views/settings/filters/constants';
 import type { ACTION_OPTION_KEYS } from 'views/settings/filters/constants';
 import { ActionMarkAsComponent } from 'views/settings/filters/parts/filter-actions/action-mark-as-component';
@@ -479,8 +485,45 @@ export function findDefaultValue<T>(
 ): ObjectWithLabelValue<T> | undefined {
 	return find(list, (item) => isMatch(item, { value: key }));
 }
+/** The test a new condition row shows: Subject contains an empty keyword */
+export const getSubjectTest = (): FilterTestsByKind['headerTest'] => ({
+	header: 'subject',
+	stringComparison: 'contains',
+	value: ''
+});
+
+export const getSubjectRowTests = (): FilterTestLists => ({ headerTest: [getSubjectTest()] });
+
+const FIELDS_TO_FILL_IN = ['header', 'value', 's', 'd'];
+
+/** Empty, a size with a unit and no number ("K"), or a date the picker could not read ("Invalid date") */
+const isNotFilledIn = (field: string, value: string): boolean =>
+	value.trim() === '' ||
+	(field === 's' && !/\d/.test(value)) ||
+	(field === 'd' && Number.isNaN(Number(value)));
+
+/**
+ * A rule without tests, or with an empty value (contains ""), applies its actions to every message; a size or a
+ * date without a value can't be saved
+ */
+export const hasConditionToFillIn = (tests: Record<string, unknown>): boolean => {
+	const rowTests = flatMap(omit(tests, 'condition'), (list) => (Array.isArray(list) ? list : []));
+	return (
+		rowTests.length === 0 ||
+		rowTests.some((test) =>
+			Object.entries(test).some(
+				([field, value]) =>
+					FIELDS_TO_FILL_IN.includes(field) &&
+					typeof value === 'string' &&
+					isNotFilledIn(field, value)
+			)
+		)
+	);
+};
+
 type Filters = {
 	filterActions: FilterActions;
+	filterTests: Array<Record<string, unknown>>;
 };
 
 export const getButtonInfo = (
@@ -492,6 +535,12 @@ export const getButtonInfo = (
 	const action = filters.filterActions[0];
 	if (filterName.length === 0) {
 		return [true, t('settings.label.filter_name_required', 'Filter name is required')];
+	}
+	if (hasConditionToFillIn(filters.filterTests[0])) {
+		return [
+			true,
+			t('settings.condition_value_required', 'Fill in every condition in order to save the filter.')
+		];
 	}
 	if ('actionTag' in action) {
 		let isEmpty = false;

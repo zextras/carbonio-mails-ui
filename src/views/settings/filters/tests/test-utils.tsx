@@ -23,7 +23,12 @@ export function mockFilter({
 	return {
 		name,
 		active,
-		filterTests: [{ condition: 'anyof' }],
+		filterTests: [
+			{
+				condition: 'anyof',
+				headerTest: [{ header: 'subject', stringComparison: 'contains', value: 'invoice' }]
+			}
+		],
 		filterActions: [
 			{
 				actionKeep: [{}],
