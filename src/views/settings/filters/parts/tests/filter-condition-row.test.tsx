@@ -11,6 +11,8 @@ import { screen } from '@testing-library/react';
 import { setupTest } from '@test-setup';
 import { FilterConditionRow } from 'views/settings/filters/parts/filter-condition-row';
 
+const SubjectCondition = (): React.JSX.Element => <span>render subject</span>;
+
 describe('Filter Condition Row', () => {
 	const compProps = {
 		t: (key: string, value: string): string => value,
@@ -36,10 +38,11 @@ describe('Filter Condition Row', () => {
 			<FilterConditionRow
 				tmpFilter={{
 					active: false,
-					comp: <>render subject</>,
+					comp: <SubjectCondition />,
 					filterActions: [{ actionKeep: [{}], actionStop: [{}] }],
 					filterTests: [{}],
 					index: 0,
+					id: 'row-1',
 					key: 'Subject',
 					label: 'Subject',
 					name: ''

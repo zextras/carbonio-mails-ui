@@ -52,6 +52,7 @@ const CreateFilterModal: FC<ComponentProps> = ({
 			label: 'Subject',
 			filterTests: [{}],
 			index: 0,
+			id: uuidv4(),
 			comp: <DefaultCondition t={t} activeIndex={0} />
 		}
 	]);
