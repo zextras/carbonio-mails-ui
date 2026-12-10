@@ -285,7 +285,7 @@ describe('FilterActionsRows', () => {
 				/>,
 				{}
 			);
-			expect(screen.getByText('Tag')).toBeVisible();
+			expect(screen.getByText('Tag*')).toBeVisible();
 		});
 		it('should display the saved tag', async () => {
 			const tagName = 'Test Designer';
@@ -328,7 +328,7 @@ describe('FilterActionsRows', () => {
 				{}
 			);
 
-			await user.click(screen.getByText('Tag'));
+			await user.click(screen.getByText('Tag*'));
 			await user.click(screen.getByText('Tag 1'));
 
 			expect(defaultProps.onActionValueChange).toHaveBeenCalledTimes(1);

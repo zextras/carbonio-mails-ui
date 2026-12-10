@@ -539,7 +539,7 @@ export const getButtonInfo = (
 	if (hasConditionToFillIn(filters.filterTests[0])) {
 		return [
 			true,
-			t('settings.condition_value_required', 'Fill in every condition in order to save the filter.')
+			t('settings.condition_value_required', 'Fill in every condition in order to save the filter')
 		];
 	}
 	if ('actionTag' in action) {

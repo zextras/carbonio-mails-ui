@@ -23,7 +23,7 @@ describe('Move to Folder', () => {
 				onConfirmDestination={vi.fn()}
 			/>
 		);
-		const input = screen.getByRole('textbox', { name: 'Destination Folder' });
+		const input = screen.getByRole('textbox', { name: 'Destination Folder*' });
 		expect(input).toHaveValue('test path');
 	});
 

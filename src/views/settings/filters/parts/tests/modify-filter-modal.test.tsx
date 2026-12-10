@@ -237,7 +237,7 @@ describe('modify filter modal', () => {
 		await user.click(within(screen.getByTestId(FILTER_CONDITIONS)).getAllByTestId(REMOVE_ICON)[0]);
 		await user.click(within(screen.getByTestId(FILTER_CONDITIONS)).getAllByText('From')[0]);
 		await user.click(within(screen.getByTestId('dropdown-popper-list')).getByText('Subject'));
-		const keywords = screen.getAllByRole('textbox', { name: 'Keyword' });
+		const keywords = screen.getAllByRole('textbox', { name: 'Keyword*' });
 		await user.type(keywords[0], 'new subject');
 		await user.type(keywords[1], ' code');
 		await act(async () => {
@@ -264,7 +264,7 @@ describe('modify filter modal', () => {
 			/>
 		);
 		const keywords = (): Array<HTMLInputElement> =>
-			screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Keyword' });
+			screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Keyword*' });
 		expect(await screen.findByDisplayValue('secret')).toBeVisible();
 
 		await user.click(within(screen.getByTestId(FILTER_CONDITIONS)).getAllByTestId(REMOVE_ICON)[0]);
@@ -301,7 +301,7 @@ describe('modify filter modal', () => {
 
 		expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 
-		await user.type(screen.getAllByRole('textbox', { name: 'Keyword' })[1], 'receipt');
+		await user.type(screen.getAllByRole('textbox', { name: 'Keyword*' })[1], 'receipt');
 		await act(async () => {
 			await user.click(screen.getByRole('button', { name: 'Save' }));
 		});
@@ -328,7 +328,7 @@ describe('modify filter modal', () => {
 				selectedFilter={selectedFilter}
 			/>
 		);
-		const keyword = await screen.findByRole('textbox', { name: 'Keyword' });
+		const keyword = await screen.findByRole('textbox', { name: 'Keyword*' });
 		await user.type(screen.getByRole('textbox', { name: FILTER_NAME_LABEL }), ' renamed');
 
 		expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();

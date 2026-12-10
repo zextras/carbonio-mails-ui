@@ -30,7 +30,7 @@ const fillFilterName = async (user: UserEvent, filterName: string): Promise<void
 	await user.pasteInto(filterInputElement, filterName);
 };
 const fillKeyword = async (user: UserEvent, keyword = 'Match', index = 0): Promise<void> => {
-	await user.pasteInto(screen.getAllByRole('textbox', { name: 'Keyword' })[index], keyword);
+	await user.pasteInto(screen.getAllByRole('textbox', { name: 'Keyword*' })[index], keyword);
 };
 const SUBJECT_MATCH_TEST = {
 	headerTest: [{ header: 'subject', stringComparison: 'contains', value: 'Match' }]
@@ -271,7 +271,7 @@ describe('create filter modal', () => {
 			await user.click(screen.getByText('From'));
 			await user.pasteInto(
 				screen.getByRole('textbox', {
-					name: 'Keyword'
+					name: 'Keyword*'
 				}),
 				'anyemail'
 			);
@@ -309,7 +309,7 @@ describe('create filter modal', () => {
 			await user.click(screen.getByText('From'));
 			await user.pasteInto(
 				screen.getByRole('textbox', {
-					name: 'Keyword'
+					name: 'Keyword*'
 				}),
 				'anyemail'
 			);
@@ -318,7 +318,7 @@ describe('create filter modal', () => {
 			await user.click(within(screen.getByTestId(DROPDOWN_LIST)).getByText('From'));
 			await user.pasteInto(
 				screen.getAllByRole('textbox', {
-					name: 'Keyword'
+					name: 'Keyword*'
 				})[1],
 				'anotheremail'
 			);
@@ -362,14 +362,14 @@ describe('create filter modal', () => {
 			await user.click(screen.getByText('From'));
 			await user.pasteInto(
 				screen.getByRole('textbox', {
-					name: 'Keyword'
+					name: 'Keyword*'
 				}),
 				'anyemail'
 			);
 			await addCondition(user);
 			await user.pasteInto(
 				screen.getAllByRole('textbox', {
-					name: 'Keyword'
+					name: 'Keyword*'
 				})[1],
 				'anothervalue'
 			);
@@ -414,14 +414,14 @@ describe('create filter modal', () => {
 			await user.click(screen.getByText('From'));
 			await user.pasteInto(
 				screen.getByRole('textbox', {
-					name: 'Keyword'
+					name: 'Keyword*'
 				}),
 				'anyemail'
 			);
 			await addCondition(user);
 			await user.pasteInto(
 				screen.getAllByRole('textbox', {
-					name: 'Keyword'
+					name: 'Keyword*'
 				})[1],
 				'anothervalue'
 			);
@@ -472,7 +472,7 @@ describe('create filter modal', () => {
 			const onConfirm = vi.fn();
 			const { user } = setupCreateFilterModal({ onConfirm });
 			const keywords = (): Array<HTMLInputElement> =>
-				screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Keyword' });
+				screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Keyword*' });
 			const conditionButtons = (icon: string): Array<HTMLElement> =>
 				within(screen.getByTestId(FILTER_CONDITIONS)).getAllByTestId(`icon: ${icon}`);
 
@@ -565,7 +565,7 @@ describe('create filter modal', () => {
 			await user.hover(createButton());
 
 			expect(
-				await screen.findByText('Fill in every condition in order to save the filter.')
+				await screen.findByText('Fill in every condition in order to save the filter')
 			).toBeVisible();
 		});
 
@@ -664,6 +664,17 @@ describe('create filter modal', () => {
 			expect(onConfirm).toHaveBeenCalledWith(
 				expect.objectContaining({ filterTests: [expect.objectContaining(tests)] })
 			);
+		});
+
+		it.each([
+			['Body', 'Keyword*'],
+			['Date', 'Choose Date*']
+		])('marks the field a "%s" condition needs to be saved as required', async (kind, label) => {
+			const { user } = setupCreateFilterModal();
+
+			await selectRowKind(user, kind);
+
+			expect(screen.getByText(label)).toBeVisible();
 		});
 
 		it('saves a "Date" condition with the date the row shows', async () => {

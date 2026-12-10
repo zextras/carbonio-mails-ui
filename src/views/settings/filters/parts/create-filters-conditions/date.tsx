@@ -97,7 +97,7 @@ const DateCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 				<DateTimePicker
 					showTimeSelect={false}
 					defaultValue={defaultDate}
-					label={t('settings.choose_date', 'Choose Date')}
+					label={`${t('settings.choose_date', 'Choose Date')}*`}
 					backgroundColor="gray5"
 					onChange={handleDateChange}
 					dateFormat="d/M/yyyy"

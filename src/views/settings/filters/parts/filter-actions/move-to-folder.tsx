@@ -47,7 +47,7 @@ export const MovetoFolder = ({
 			{destination?.name !== '' && (
 				<Row padding={{ right: 'small' }}>
 					<Input
-						label={t('label.destination_folder', 'Destination Folder')}
+						label={`${t('label.destination_folder', 'Destination Folder')}*`}
 						background="gray5"
 						value={destination?.name}
 						disabled

@@ -17,7 +17,7 @@ describe('Show Tag', () => {
 	it('should render the tag input', async () => {
 		setupTest(<ShowTag value={[]} tagOptions={[]} onTagChange={vi.fn()} />);
 
-		expect(screen.getByText('Tag')).toBeVisible();
+		expect(screen.getByText('Tag*')).toBeVisible();
 	});
 
 	it('should call onChange with the chosen value', async () => {
@@ -33,7 +33,7 @@ describe('Show Tag', () => {
 			<ShowTag value={[]} tagOptions={tagOptions} onTagChange={onChangeFn} />
 		);
 
-		await user.click(screen.getByText('Tag'));
+		await user.click(screen.getByText('Tag*'));
 		await screen.findByTestId('dropdown-popper-list');
 		await user.click(screen.getByText(tagOptions[0].label));
 
@@ -57,7 +57,7 @@ describe('Show Tag', () => {
 			<ShowTag value={[]} tagOptions={tagOptions} onTagChange={vi.fn()} />
 		);
 
-		await user.click(screen.getByText('Tag'));
+		await user.click(screen.getByText('Tag*'));
 		const dropdown = await screen.findByTestId('dropdown-popper-list');
 
 		expect(within(dropdown).getByTestId('icon: Tag')).toBeVisible();
@@ -74,7 +74,7 @@ describe('Show Tag', () => {
 			<ShowTag value={[]} tagOptions={tagOptions} onTagChange={vi.fn()} />
 		);
 
-		await user.click(screen.getByText('Tag'));
+		await user.click(screen.getByText('Tag*'));
 		const dropdown = await screen.findByTestId('dropdown-popper-list');
 
 		expect(within(dropdown).getByTestId(`tag-option-${tagName}-${BLACK}`)).toBeVisible();
@@ -116,7 +116,7 @@ describe('Show Tag', () => {
 			<ShowTag value={[]} tagOptions={[{ label: tagName, rgb: '#abcdef' }]} onTagChange={vi.fn()} />
 		);
 
-		await user.click(screen.getByText('Tag'));
+		await user.click(screen.getByText('Tag*'));
 		const dropdown = await screen.findByTestId('dropdown-popper-list');
 
 		expect(within(dropdown).getByTestId(`tag-option-${tagName}-#abcdef`)).toBeVisible();

@@ -217,7 +217,7 @@ describe('Message filters tab', () => {
 		});
 		await user.clear(filterNameInput);
 		await user.paste('My new filter');
-		await user.type(within(createModal).getByRole('textbox', { name: 'Keyword' }), 'invoice');
+		await user.type(within(createModal).getByRole('textbox', { name: 'Keyword*' }), 'invoice');
 		const saveButton = within(createModal).getByRole('button', {
 			name: 'Create'
 		});
@@ -246,7 +246,7 @@ describe('Message filters tab', () => {
 		});
 		await user.clear(filterNameInput);
 		await user.paste('My new filter');
-		await user.type(within(createModal).getByRole('textbox', { name: 'Keyword' }), 'invoice');
+		await user.type(within(createModal).getByRole('textbox', { name: 'Keyword*' }), 'invoice');
 		const saveButton = within(createModal).getByRole('button', {
 			name: 'Create'
 		});
