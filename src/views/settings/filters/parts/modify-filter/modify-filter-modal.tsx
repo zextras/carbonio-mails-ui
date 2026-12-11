@@ -81,32 +81,32 @@ export const ModifyFilterModal: FC<ModifyFilterModalProps> = ({
 				switch (key) {
 					case 'actionTag':
 						filterActions.actionTag?.forEach((value) => {
-							actions.push({ actionTag: [{ ...omit(value, 'index') }] });
+							actions.push({ actionTag: [{ ...omit(value, 'index') }], id: uuidv4() });
 						});
 						break;
 					case 'actionFlag':
 						filterActions.actionFlag?.forEach((value) => {
-							actions.push({ actionFlag: [{ ...omit(value, 'index') }] });
+							actions.push({ actionFlag: [{ ...omit(value, 'index') }], id: uuidv4() });
 						});
 						break;
 					case 'actionRedirect':
 						filterActions.actionRedirect?.forEach((value) => {
-							actions.push({ actionRedirect: [{ ...omit(value, 'index') }] });
+							actions.push({ actionRedirect: [{ ...omit(value, 'index') }], id: uuidv4() });
 						});
 						break;
 					case 'actionFileInto':
 						filterActions.actionFileInto?.forEach((value) => {
-							actions.push({ actionFileInto: [{ ...omit(value, 'index') }] });
+							actions.push({ actionFileInto: [{ ...omit(value, 'index') }], id: uuidv4() });
 						});
 						break;
 					case 'actionKeep':
 						filterActions.actionKeep?.forEach((value) => {
-							actions.push({ actionKeep: [{ ...omit(value, 'index') }] });
+							actions.push({ actionKeep: [{ ...omit(value, 'index') }], id: uuidv4() });
 						});
 						break;
 					case 'actionDiscard':
 						filterActions.actionDiscard?.forEach((value) => {
-							actions.push({ actionDiscard: [{ ...omit(value, 'index') }] });
+							actions.push({ actionDiscard: [{ ...omit(value, 'index') }], id: uuidv4() });
 						});
 						break;
 					default:
@@ -144,6 +144,7 @@ export const ModifyFilterModal: FC<ModifyFilterModalProps> = ({
 			label: 'Subject',
 			filterTests: [{}],
 			index: 0,
+			id: uuidv4(),
 			comp: <DefaultCondition t={t} activeIndex={0} />
 		}
 	]);
@@ -305,6 +306,7 @@ export const ModifyFilterModal: FC<ModifyFilterModalProps> = ({
 						}
 					],
 					index: 0,
+					id: uuidv4(),
 					comp: getTestComponent({
 						name: testName,
 						test: { [testName]: [test] },

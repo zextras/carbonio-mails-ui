@@ -12,13 +12,15 @@ import { makeListItemsVisible, setupTest, UserEvent } from '@test-setup';
 import { populateFoldersStore } from '@test-utils/store/folders';
 import CreateFilterModal from 'views/settings/filters/parts/create-filter-modal';
 
+const ACTIONS_PANEL = 'actions-panel';
+const FILTER_CONDITIONS = 'filter-conditions';
+const DROPDOWN_LIST = 'dropdown-popper-list';
+
 const addAction = async (user: UserEvent): Promise<void> => {
-	await user.click(within(screen.getByTestId('actions-panel')).getByTestId('icon: PlusOutline'));
+	await user.click(within(screen.getByTestId(ACTIONS_PANEL)).getByTestId('icon: PlusOutline'));
 };
 const addCondition = async (user: UserEvent): Promise<void> => {
-	await user.click(
-		within(screen.getByTestId('filter-conditions')).getByTestId('icon: PlusOutline')
-	);
+	await user.click(within(screen.getByTestId(FILTER_CONDITIONS)).getByTestId('icon: PlusOutline'));
 };
 const fillFilterName = async (user: UserEvent, filterName: string): Promise<void> => {
 	const filterInputElement = screen.getByRole('textbox', {
@@ -76,8 +78,8 @@ describe('create filter modal', () => {
 
 		await user.click(screen.getByText('Field'));
 
-		const fieldAnyOption = within(screen.getByTestId('dropdown-popper-list')).getByText('any');
-		const fieldAllOption = within(screen.getByTestId('dropdown-popper-list')).getByText('all');
+		const fieldAnyOption = within(screen.getByTestId(DROPDOWN_LIST)).getByText('any');
+		const fieldAllOption = within(screen.getByTestId(DROPDOWN_LIST)).getByText('all');
 		expect(fieldAnyOption).toBeInTheDocument();
 		expect(fieldAllOption).toBeInTheDocument();
 	});
@@ -300,7 +302,7 @@ describe('create filter modal', () => {
 			);
 			await addCondition(user);
 			await user.click(screen.getByText('Subject'));
-			await user.click(within(screen.getByTestId('dropdown-popper-list')).getByText('From'));
+			await user.click(within(screen.getByTestId(DROPDOWN_LIST)).getByText('From'));
 			await user.pasteInto(
 				screen.getAllByRole('textbox', {
 					name: 'Keyword'
@@ -411,7 +413,7 @@ describe('create filter modal', () => {
 				'anothervalue'
 			);
 			await user.click(
-				within(screen.getByTestId('filter-conditions')).getAllByTestId('icon: MinusOutline')[1]
+				within(screen.getByTestId(FILTER_CONDITIONS)).getAllByTestId('icon: MinusOutline')[1]
 			);
 			await user.click(
 				screen.getByRole('button', {
@@ -430,6 +432,63 @@ describe('create filter modal', () => {
 									stringComparison: 'contains',
 									value: 'anyemail'
 								}
+							],
+							condition: 'anyof'
+						}
+					]
+				})
+			);
+		});
+
+		it('shows the remaining action after removing the first one', async () => {
+			const { user } = setupCreateFilterModal();
+
+			await user.click(screen.getByText('Keep in Inbox'));
+			await user.click(within(screen.getByTestId(DROPDOWN_LIST)).getByText('Discard'));
+			await addAction(user);
+			await user.click(screen.getByText('Keep in Inbox'));
+			await user.click(within(screen.getByTestId(DROPDOWN_LIST)).getByText('Tag with'));
+			await user.click(
+				within(screen.getAllByTestId(ACTIONS_PANEL)[0]).getByTestId('icon: MinusOutline')
+			);
+
+			expect(screen.getAllByTestId(ACTIONS_PANEL)).toHaveLength(1);
+			expect(within(screen.getByTestId(ACTIONS_PANEL)).getByText('Tag with')).toBeVisible();
+			expect(screen.queryByText('Discard')).not.toBeInTheDocument();
+		});
+
+		it('shows and saves the remaining conditions after removing one in the middle', async () => {
+			const onConfirm = vi.fn();
+			const { user } = setupCreateFilterModal({ onConfirm });
+			const keywords = (): Array<HTMLInputElement> =>
+				screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Keyword' });
+			const conditionButtons = (icon: string): Array<HTMLElement> =>
+				within(screen.getByTestId(FILTER_CONDITIONS)).getAllByTestId(`icon: ${icon}`);
+
+			await fillFilterName(user, 'any name');
+			await user.type(keywords()[0], 'one');
+			await addCondition(user);
+			await user.type(keywords()[1], 'two');
+			await user.click(conditionButtons('PlusOutline')[1]);
+			await user.type(keywords()[2], 'three');
+			await user.click(conditionButtons('MinusOutline')[1]);
+
+			expect(keywords().map((input) => input.value)).toEqual(['one', 'three']);
+
+			await user.clear(keywords()[1]);
+			await user.type(keywords()[1], 'edited');
+
+			expect(keywords().map((input) => input.value)).toEqual(['one', 'edited']);
+
+			await user.click(screen.getByRole('button', { name: 'Create' }));
+
+			expect(onConfirm).toHaveBeenCalledWith(
+				expect.objectContaining({
+					filterTests: [
+						{
+							headerTest: [
+								{ header: 'subject', stringComparison: 'contains', value: 'one' },
+								{ header: 'subject', stringComparison: 'contains', value: 'edited' }
 							],
 							condition: 'anyof'
 						}
