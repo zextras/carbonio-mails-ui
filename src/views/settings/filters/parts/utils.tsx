@@ -146,6 +146,9 @@ export const getSizeOptions = (t: TFunction): SizeOption[] => [
 ];
 
 type SizeUnit = { label: string; value: '' | 'K' | 'M' | 'G' };
+/** A new Size condition starts as "1 MB", so its number is never empty */
+export const DEFAULT_SIZE = '1';
+export const DEFAULT_SIZE_UNIT = 'M';
 export const getSizeUnit = (t: TFunction): SizeUnit[] => [
 	{ label: t('settings.b', 'B'), value: '' },
 	{

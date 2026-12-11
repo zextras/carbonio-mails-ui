@@ -20,7 +20,11 @@ import MessageCondition from 'views/settings/filters/parts/create-filters-condit
 import ReadReceiptCondition from 'views/settings/filters/parts/create-filters-conditions/read-receipt';
 import SizeCondition from 'views/settings/filters/parts/create-filters-conditions/size';
 import SocialCondition from 'views/settings/filters/parts/create-filters-conditions/social';
-import { getSubjectRowTests } from 'views/settings/filters/parts/utils';
+import {
+	DEFAULT_SIZE,
+	DEFAULT_SIZE_UNIT,
+	getSubjectRowTests
+} from 'views/settings/filters/parts/utils';
 import { capitalise } from 'views/sidebar/utils';
 
 type GetRowProps = {
@@ -64,7 +68,12 @@ export const getRowFunc =
 			}
 			case 'size': {
 				temp = <SizeCondition t={t} activeIndex={index} />;
-				tests = [{ condition, sizeTest: [{ numberComparison: 'under', s: '' }] }];
+				tests = [
+					{
+						condition,
+						sizeTest: [{ numberComparison: 'under', s: `${DEFAULT_SIZE}${DEFAULT_SIZE_UNIT}` }]
+					}
+				];
 				break;
 			}
 			case 'date': {

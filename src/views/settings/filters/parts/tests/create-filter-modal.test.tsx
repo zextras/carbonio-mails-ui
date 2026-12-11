@@ -543,6 +543,7 @@ describe('create filter modal', () => {
 	});
 	describe('conditions to fill in', () => {
 		const createButton = (): HTMLElement => screen.getByRole('button', { name: 'Create' });
+		const HEADER_NAMED = 'Header Named';
 		const selectRowKind = async (user: UserEvent, kind: string, index = 0): Promise<void> => {
 			await user.click(
 				within(screen.getByTestId(FILTER_CONDITIONS)).getAllByText('Subject')[index]
@@ -623,7 +624,7 @@ describe('create filter modal', () => {
 			);
 		});
 
-		it.each(['From', 'Body', 'Size', 'Header Named'])(
+		it.each(['From', 'Body', HEADER_NAMED])(
 			'keeps create disabled while a "%s" condition has no value',
 			async (kind) => {
 				const { user } = setupCreateFilterModal();
@@ -668,13 +669,62 @@ describe('create filter modal', () => {
 
 		it.each([
 			['Body', 'Keyword*'],
-			['Date', 'Choose Date*']
+			['Date', 'Choose Date*'],
+			[HEADER_NAMED, 'Header name*'],
+			[HEADER_NAMED, 'Value*']
 		])('marks the field a "%s" condition needs to be saved as required', async (kind, label) => {
 			const { user } = setupCreateFilterModal();
 
 			await selectRowKind(user, kind);
 
 			expect(screen.getByText(label)).toBeVisible();
+		});
+
+		describe('"Size" condition', () => {
+			const sizeField = (): HTMLElement => screen.getByRole('spinbutton', { name: 'Size' });
+
+			it('starts from 1 MB and saves it as it is', async () => {
+				const onConfirm = vi.fn();
+				const { user } = setupCreateFilterModal({ onConfirm });
+
+				await fillFilterName(user, 'My filter');
+				await selectRowKind(user, 'Size');
+
+				expect(sizeField()).toHaveValue(1);
+				expect(screen.getByText('MB')).toBeVisible();
+				await user.click(createButton());
+				expect(onConfirm).toHaveBeenCalledWith(
+					expect.objectContaining({
+						filterTests: [
+							expect.objectContaining({ sizeTest: [{ numberComparison: 'under', s: '1M' }] })
+						]
+					})
+				);
+			});
+
+			it('brings back the last number when the field is left empty', async () => {
+				const onConfirm = vi.fn();
+				const { user } = setupCreateFilterModal({ onConfirm });
+
+				await fillFilterName(user, 'My filter');
+				await selectRowKind(user, 'Size');
+				await user.clear(sizeField());
+				await user.type(sizeField(), '25');
+				await user.clear(sizeField());
+				expect(createButton()).toBeDisabled();
+				await user.tab();
+
+				expect(sizeField()).toHaveValue(25);
+				expect(createButton()).toBeEnabled();
+				await user.click(createButton());
+				expect(onConfirm).toHaveBeenCalledWith(
+					expect.objectContaining({
+						filterTests: [
+							expect.objectContaining({ sizeTest: [{ numberComparison: 'under', s: '25M' }] })
+						]
+					})
+				);
+			});
 		});
 
 		it('saves a "Date" condition with the date the row shows', async () => {

@@ -344,6 +344,45 @@ describe('modify filter modal', () => {
 			headerTest: [{ header: 'subject', stringComparison: 'contains', value: 'invoice' }]
 		});
 	});
+
+	it.each([
+		[
+			{ numberComparison: 'over', s: '10M' },
+			{ numberComparison: 'over', s: '20M' }
+		],
+		[
+			{ numberComparison: 'over', negative: '1', s: '10K' },
+			{ numberComparison: 'over', negative: '1', s: '20K' }
+		]
+	])(
+		'keeps the unit and comparison of a saved "Size" condition %o when only its number changes',
+		async (sizeTest, expected) => {
+			const onConfirm = vi.fn();
+			const selectedFilter: Filter = {
+				...mockFilter({ name: 'Test Filter' }),
+				filterTests: [{ condition: 'anyof', sizeTest: [sizeTest] }]
+			} as Filter;
+			const { user } = setupTest(
+				<ModifyFilterModal
+					isIncoming
+					onClose={vi.fn()}
+					onModifyConfirm={onConfirm}
+					selectedFilter={selectedFilter}
+				/>
+			);
+			const size = await screen.findByRole('spinbutton', { name: 'Size' });
+			expect(size).toHaveValue(10);
+
+			await user.clear(size);
+			await user.type(size, '20');
+			await act(async () => {
+				await user.click(screen.getByRole('button', { name: 'Save' }));
+			});
+
+			const saved: Filter = onConfirm.mock.calls[0][0];
+			expect(saved.filterTests[0].sizeTest).toEqual([expected]);
+		}
+	);
 });
 
 /** A rule of the real GetFilterRules fixture, normalized as the settings load it */
