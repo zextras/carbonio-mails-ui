@@ -351,8 +351,9 @@ describe('modify filter modal', () => {
 			{ numberComparison: 'over', s: '20M' }
 		],
 		[
-			{ numberComparison: 'over', negative: '1', s: '10K' },
-			{ numberComparison: 'over', negative: '1', s: '20K' }
+			// the server sends negative as true, and the editor saves it back the same way
+			{ numberComparison: 'over', negative: true, s: '10K' },
+			{ numberComparison: 'over', negative: true, s: '20K' }
 		]
 	])(
 		'keeps the unit and comparison of a saved "Size" condition %o when only its number changes',

@@ -16,22 +16,48 @@ import React, {
 import { Input, Container } from '@zextras/carbonio-design-system';
 import type { TFunction } from 'i18next';
 
+import type { FilterTestLists } from 'types/filters';
 import { CreateFilterContext } from 'views/settings/filters/parts/create-filter-context';
 import CustomSelect from 'views/settings/filters/parts/custom-select';
-import { getConditionStatements } from 'views/settings/filters/parts/utils';
+import {
+	fieldsNotShown,
+	findDefaultValue,
+	getConditionStatements,
+	savedOptionValue,
+	toTestFields
+} from 'views/settings/filters/parts/utils';
 
 type ComponentProps = {
 	t: TFunction;
 	activeIndex: number;
+	defaultValue?: FilterTestLists;
 };
 
-const HeaderCondition: FC<ComponentProps> = ({ t, activeIndex }): ReactElement => {
+const HeaderCondition: FC<Readonly<ComponentProps>> = ({
+	t,
+	activeIndex,
+	defaultValue
+}): ReactElement => {
 	const conditionStatementsOptions = useMemo(() => getConditionStatements(t), [t]);
+	const savedTest = defaultValue?.headerTest?.[0];
+
+	const defaultSelection = useMemo(
+		() =>
+			(savedTest &&
+				findDefaultValue(
+					conditionStatementsOptions,
+					savedOptionValue(savedTest, 'stringComparison')
+				)) ??
+			conditionStatementsOptions[2],
+		[conditionStatementsOptions, savedTest]
+	);
 
 	const [loadData, setLoadData] = useState(false);
-	const [query, setQuery] = useState({ stringComparison: 'contains' });
-	const [header, setHeader] = useState('');
-	const [value, setValue] = useState('');
+	const [query, setQuery] = useState<{ stringComparison: string; negative?: string }>(
+		defaultSelection.value
+	);
+	const [header, setHeader] = useState(savedTest?.header ?? '');
+	const [value, setValue] = useState(savedTest?.value ?? '');
 
 	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
 
@@ -43,14 +69,21 @@ const HeaderCondition: FC<ComponentProps> = ({ t, activeIndex }): ReactElement =
 				...tmpFilters[activeIndex],
 				filterTests: [
 					{
-						headerTest: [{ header, ...query, value }]
+						headerTest: [
+							{
+								...fieldsNotShown(savedTest, ['header', 'stringComparison', 'value']),
+								header,
+								...toTestFields(query),
+								value
+							}
+						]
 					}
 				]
 			};
 			setNewFilters(tmpFilters);
 			setLoadData(false);
 		}
-	}, [activeIndex, newFilters, setNewFilters, value, loadData, header, query]);
+	}, [activeIndex, newFilters, setNewFilters, value, loadData, header, query, savedTest]);
 
 	const handleQueryChange = useCallback((arg: { stringComparison: string }) => {
 		setQuery(arg);
@@ -83,12 +116,13 @@ const HeaderCondition: FC<ComponentProps> = ({ t, activeIndex }): ReactElement =
 					background="gray5"
 					label=""
 					onChange={handleQueryChange}
-					defaultSelection={conditionStatementsOptions[2]}
+					defaultSelection={defaultSelection}
 				/>
 			</Container>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
 				<Input
 					background="gray5"
+					value={value}
 					label={`${t('settings.label.value', 'Value')}*`}
 					onChange={handleValueChange}
 				/>

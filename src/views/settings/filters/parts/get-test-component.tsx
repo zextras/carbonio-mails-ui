@@ -15,14 +15,34 @@ import CalendarCondition from 'views/settings/filters/parts/create-filters-condi
 import DateCondition from 'views/settings/filters/parts/create-filters-conditions/date';
 import DefaultCondition from 'views/settings/filters/parts/create-filters-conditions/default';
 import FromToCondition from 'views/settings/filters/parts/create-filters-conditions/from-to';
+import HeaderCondition from 'views/settings/filters/parts/create-filters-conditions/header';
 import MessageCondition from 'views/settings/filters/parts/create-filters-conditions/message';
 import ReadReceiptCondition from 'views/settings/filters/parts/create-filters-conditions/read-receipt';
 import SizeCondition from 'views/settings/filters/parts/create-filters-conditions/size';
 import SocialCondition from 'views/settings/filters/parts/create-filters-conditions/social';
+import { firstRowTest } from 'views/settings/filters/parts/utils';
 
 type GetTestComponent = { name: string; index: number; test: FilterTestLists; t: TFunction };
 
+/** A header test on another header than the subject is a "Header Named" row */
+const isHeaderNamed = (name: string, test: FilterTest | undefined): boolean =>
+	name === 'headerTest' &&
+	!!test &&
+	'header' in test &&
+	!!test.header &&
+	test.header.toLowerCase() !== 'subject';
+
 export const getTestComponent = ({ name, index, test, t }: GetTestComponent): ReactElement => {
+	if (isHeaderNamed(name, firstRowTest(test))) {
+		return (
+			<HeaderCondition
+				t={t}
+				activeIndex={index}
+				defaultValue={test}
+				key={`tmp-filter-${name}-${Date.now()}`}
+			/>
+		);
+	}
 	switch (name) {
 		case 'addressTest': {
 			return (
@@ -154,8 +174,10 @@ export const findRowKey = ({ name, test }: { name: string; test: FilterTest }): 
 			return 'body';
 
 		case 'addressTest':
-		case 'headerTest':
 			return ('header' in test ? test.header : undefined) ?? 'subject';
+
+		case 'headerTest':
+			return isHeaderNamed(name, test) ? 'header named' : 'subject';
 
 		case 'sizeTest':
 			return 'size';
