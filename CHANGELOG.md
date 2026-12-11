@@ -1,3 +1,13 @@
+## <small>1.54.1 (2026-12-11)</small>
+
+* fix(CO-4966): reopen the editor when send later cannot save the draft, and wait for a running save ( ([a8c9e39](https://github.com/zextras/carbonio-mails-ui/commit/a8c9e39)), closes [#1470](https://github.com/zextras/carbonio-mails-ui/issues/1470)
+* chore(deps): update babel to v7.29.17 (#1474) ([44be30c](https://github.com/zextras/carbonio-mails-ui/commit/44be30c)), closes [#1474](https://github.com/zextras/carbonio-mails-ui/issues/1474)
+* chore(deps): update dependency @testing-library/user-event to v14.6.14 (#1475) ([8bbb6fd](https://github.com/zextras/carbonio-mails-ui/commit/8bbb6fd)), closes [#1475](https://github.com/zextras/carbonio-mails-ui/issues/1475)
+* chore(deps): update dependency @types/lodash to v4.17.28 (#1476) ([18c027c](https://github.com/zextras/carbonio-mails-ui/commit/18c027c)), closes [#1476](https://github.com/zextras/carbonio-mails-ui/issues/1476)
+* chore(deps): update dependency @types/react to v18.3.32 (#1463) ([0358422](https://github.com/zextras/carbonio-mails-ui/commit/0358422)), closes [#1463](https://github.com/zextras/carbonio-mails-ui/issues/1463)
+* chore(deps): update dependency @zextras/carbonio-search-ui to v0.1.40 (#1477) ([bff78f6](https://github.com/zextras/carbonio-mails-ui/commit/bff78f6)), closes [#1477](https://github.com/zextras/carbonio-mails-ui/issues/1477)
+* chore(deps): update dependency zextras/jenkins-lib-common to v5.6.5 (#1473) ([eb3f3f0](https://github.com/zextras/carbonio-mails-ui/commit/eb3f3f0)), closes [#1473](https://github.com/zextras/carbonio-mails-ui/issues/1473)
+
 ## 1.54.0 (2026-12-02)
 
 * feat(CO-3664): show tags as coloured pills in the mail list (#1451) ([ba3b7fd](https://github.com/zextras/carbonio-mails-ui/commit/ba3b7fd)), closes [#1451](https://github.com/zextras/carbonio-mails-ui/issues/1451) [#1452](https://github.com/zextras/carbonio-mails-ui/issues/1452) [#1453](https://github.com/zextras/carbonio-mails-ui/issues/1453) [#1454](https://github.com/zextras/carbonio-mails-ui/issues/1454) [#1464](https://github.com/zextras/carbonio-mails-ui/issues/1464)
