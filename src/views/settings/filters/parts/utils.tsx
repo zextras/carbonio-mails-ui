@@ -482,6 +482,36 @@ export const mergeRowsByKind = (
 export const firstRowTest = (tests: FilterTestLists | undefined): FilterTest | undefined =>
 	Object.values(tests ?? {})[0]?.[0];
 
+/**
+ * The value of the select option that shows a saved test: its field `key`, and negative as the options write it.
+ * The condition rows start from it, so that changing one of their fields keeps the others
+ */
+export const savedOptionValue = <K extends string>(
+	test: FilterTest | undefined,
+	key: K
+): { [P in K]?: string } & { negative?: '1' } => {
+	const field = (test as Record<string, unknown> | undefined)?.[key];
+	return {
+		...(typeof field === 'string' && ({ [key]: field } as { [P in K]: string })),
+		...(test?.negative && { negative: '1' as const })
+	};
+};
+
+/**
+ * The fields of a saved test that its row doesn't show (caseSensitive…), so that saving the row keeps them. index is
+ * the server's, negative comes from the row's select
+ */
+export const fieldsNotShown = (
+	test: FilterTest | undefined,
+	shown: Array<string>
+): Record<string, unknown> => omit(test ?? {}, ['index', 'negative', ...shown]);
+
+/** The value of a select option as a test saves it: negative is sent only when true */
+export const toTestFields = <T extends { negative?: string }>(
+	value: T
+): Omit<T, 'negative'> & { negative?: true } =>
+	value.negative ? { ...omit(value, 'negative'), negative: true } : omit(value, 'negative');
+
 export function findDefaultValue<T>(
 	list: Array<ObjectWithLabelValue<T>>,
 	key: unknown

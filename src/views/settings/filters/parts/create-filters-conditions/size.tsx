@@ -24,7 +24,10 @@ import {
 	getSizeUnit,
 	findDefaultValue,
 	DEFAULT_SIZE,
-	DEFAULT_SIZE_UNIT
+	DEFAULT_SIZE_UNIT,
+	fieldsNotShown,
+	savedOptionValue,
+	toTestFields
 } from 'views/settings/filters/parts/utils';
 
 type ComponentProps = {
@@ -41,16 +44,17 @@ const splitSize = (s: string): { size: string; unit: string } => {
 const SizeCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): ReactElement => {
 	const sizeOptions = useMemo(() => getSizeOptions(t), [t]);
 	const sizeUnitsOptions = useMemo(() => getSizeUnit(t), [t]);
+	const savedTest = defaultValue?.sizeTest?.[0];
 	// a new row, or a saved one without a number, starts as 1 MB
 	const [initial] = useState(() => {
-		const saved = splitSize(defaultValue?.sizeTest?.[0]?.s ?? '');
+		const saved = splitSize(savedTest?.s ?? '');
 		return /\d/.test(saved.size)
 			? { ...saved, fromSaved: true }
 			: { size: DEFAULT_SIZE, unit: DEFAULT_SIZE_UNIT, fromSaved: false };
 	});
 	const [query, setQuery] = useState<{ numberComparison: string; negative?: string }>(() => ({
-		numberComparison: defaultValue?.sizeTest?.[0]?.numberComparison ?? 'under',
-		...(defaultValue?.sizeTest?.[0]?.negative ? { negative: '1' } : {})
+		numberComparison: 'under',
+		...savedOptionValue(savedTest, 'numberComparison')
 	}));
 	const [sizeUnit, setSizeUnit] = useState(initial.unit);
 	const [size, setSize] = useState(initial.size);
@@ -67,7 +71,13 @@ const SizeCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 				...tmpFilters[activeIndex],
 				filterTests: [
 					{
-						sizeTest: [{ ...query, s: `${size}${sizeUnit}` }]
+						sizeTest: [
+							{
+								...fieldsNotShown(savedTest, ['numberComparison', 's']),
+								...toTestFields(query),
+								s: `${size}${sizeUnit}`
+							}
+						]
 					}
 				]
 			};
@@ -75,7 +85,7 @@ const SizeCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 			setNewFilters(tmpFilters);
 			setLoadData(false);
 		}
-	}, [activeIndex, newFilters, setNewFilters, loadData, query, size, sizeUnit]);
+	}, [activeIndex, newFilters, setNewFilters, loadData, query, size, sizeUnit, savedTest]);
 
 	const handleQueryChange = useCallback((arg: { numberComparison: string }) => {
 		setQuery(arg);
@@ -103,14 +113,9 @@ const SizeCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 	const defaultSizeOption = useMemo(
 		() =>
 			defaultValue
-				? findDefaultValue(
-						sizeOptions,
-						defaultValue?.sizeTest?.[0]?.negative
-							? { numberComparison: defaultValue?.sizeTest?.[0]?.numberComparison, negative: '1' }
-							: { numberComparison: defaultValue?.sizeTest?.[0]?.numberComparison }
-					)
+				? findDefaultValue(sizeOptions, savedOptionValue(savedTest, 'numberComparison'))
 				: sizeOptions[0],
-		[defaultValue, sizeOptions]
+		[defaultValue, savedTest, sizeOptions]
 	);
 	const defaultSizeUnitOption = useMemo(
 		() => findDefaultValue(sizeUnitsOptions, initial.unit),
