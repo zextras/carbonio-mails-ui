@@ -30,7 +30,7 @@ const HeaderCondition: FC<ComponentProps> = ({ t, activeIndex }): ReactElement =
 
 	const [loadData, setLoadData] = useState(false);
 	const [query, setQuery] = useState({ stringComparison: 'contains' });
-	const [header, setHeader] = useState('header');
+	const [header, setHeader] = useState('');
 	const [value, setValue] = useState('');
 
 	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
@@ -72,7 +72,7 @@ const HeaderCondition: FC<ComponentProps> = ({ t, activeIndex }): ReactElement =
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
 				<Input
 					backgroundColor="gray5"
-					defaultValue="header"
+					value={header}
 					label={`${t('settings.label.header_name', 'Header name')}*`}
 					onChange={handleHeaderChange}
 				/>

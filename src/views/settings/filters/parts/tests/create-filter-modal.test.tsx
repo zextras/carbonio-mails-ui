@@ -680,6 +680,30 @@ describe('create filter modal', () => {
 			expect(screen.getByText(label)).toBeVisible();
 		});
 
+		it('keeps create disabled until the header name of a "Header Named" condition is filled in', async () => {
+			const onConfirm = vi.fn();
+			const { user } = setupCreateFilterModal({ onConfirm });
+
+			await fillFilterName(user, 'My filter');
+			await selectRowKind(user, HEADER_NAMED);
+			const headerName = screen.getByRole('textbox', { name: 'Header name*' });
+			expect(headerName).toHaveValue('');
+			await user.type(screen.getByRole('textbox', { name: 'Value*' }), 'yes');
+			expect(createButton()).toBeDisabled();
+
+			await user.type(headerName, 'X-Priority');
+			await user.click(createButton());
+			expect(onConfirm).toHaveBeenCalledWith(
+				expect.objectContaining({
+					filterTests: [
+						expect.objectContaining({
+							headerTest: [{ header: 'X-Priority', stringComparison: 'contains', value: 'yes' }]
+						})
+					]
+				})
+			);
+		});
+
 		describe('"Size" condition', () => {
 			const sizeField = (): HTMLElement => screen.getByRole('spinbutton', { name: 'Size' });
 

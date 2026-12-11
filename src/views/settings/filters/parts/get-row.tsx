@@ -125,7 +125,7 @@ export const getRowFunc =
 				tests = [
 					{
 						condition,
-						headerTest: [{ header: 'header', stringComparison: 'contains', value: '' }]
+						headerTest: [{ header: '', stringComparison: 'contains', value: '' }]
 					}
 				];
 				break;
