@@ -371,7 +371,7 @@ describe('modify filter modal', () => {
 					selectedFilter={selectedFilter}
 				/>
 			);
-			const size = await screen.findByRole('spinbutton', { name: 'Size' });
+			const size = await screen.findByRole('spinbutton', { name: 'Size*' });
 			expect(size).toHaveValue(10);
 
 			await user.clear(size);

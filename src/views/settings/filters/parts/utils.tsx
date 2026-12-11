@@ -7,7 +7,7 @@
 import React from 'react';
 
 import { TFunction } from 'i18next';
-import { concat, find, flatMap, forEach, isMatch, omit, reduce } from 'lodash';
+import { concat, find, flatMap, isMatch, omit, reduce } from 'lodash';
 
 import {
 	FilterAction,
@@ -564,59 +564,18 @@ export const getButtonInfo = (
 	isCreate = true
 ): [boolean, string] => {
 	const action = filters.filterActions[0];
-	if (filterName.length === 0) {
-		return [true, t('settings.label.filter_name_required', 'Filter name is required')];
-	}
-	if (hasConditionToFillIn(filters.filterTests[0])) {
+	const hasRequiredFieldEmpty =
+		filterName.length === 0 ||
+		hasConditionToFillIn(filters.filterTests[0]) ||
+		('actionTag' in action && action.actionTag.some(({ tagName }) => tagName === '')) ||
+		('actionFileInto' in action &&
+			action.actionFileInto.some(({ folderPath }) => folderPath === '')) ||
+		('actionRedirect' in action && action.actionRedirect.some(({ a }) => a === ''));
+	if (hasRequiredFieldEmpty) {
 		return [
 			true,
-			t('settings.condition_value_required', 'Fill in every condition in order to save the filter')
+			t('settings.required_fields_to_fill_in', 'Fill in the required fields to create the filter')
 		];
-	}
-	if ('actionTag' in action) {
-		let isEmpty = false;
-		forEach(action.actionTag, (actionTag) => {
-			if (actionTag.tagName === '') isEmpty = true;
-		});
-		if (isEmpty) {
-			return [
-				true,
-				t(
-					'settings.tag_name_required',
-					'Fill in the "Tag" field in order to complete the action "Tag with".'
-				)
-			];
-		}
-	}
-	if ('actionFileInto' in action) {
-		let isEmpty = false;
-		forEach(action.actionFileInto, (files) => {
-			if (files.folderPath === '') isEmpty = true;
-		});
-		if (isEmpty) {
-			return [
-				true,
-				t(
-					'settings.folder_path_required',
-					'Select a destination folder in order to complete the action "Move into folder".'
-				)
-			];
-		}
-	}
-	if ('actionRedirect' in action) {
-		let isEmpty = false;
-		forEach(action.actionRedirect, (address) => {
-			if (address.a === '') isEmpty = true;
-		});
-		if (isEmpty) {
-			return [
-				true,
-				t(
-					'settings.address_required',
-					'Fill in the "Address" field in order to complete the action "Redirect to Address".'
-				)
-			];
-		}
 	}
 	return [false, isCreate ? t('label.create', 'Create') : t('label.save', 'Save')];
 };

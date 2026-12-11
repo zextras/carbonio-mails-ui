@@ -566,7 +566,7 @@ describe('create filter modal', () => {
 			await user.hover(createButton());
 
 			expect(
-				await screen.findByText('Fill in every condition in order to save the filter')
+				await screen.findByText('Fill in the required fields to create the filter')
 			).toBeVisible();
 		});
 
@@ -670,6 +670,7 @@ describe('create filter modal', () => {
 		it.each([
 			['Body', 'Keyword*'],
 			['Date', 'Choose Date*'],
+			['Size', 'Size*'],
 			[HEADER_NAMED, 'Header name*'],
 			[HEADER_NAMED, 'Value*']
 		])('marks the field a "%s" condition needs to be saved as required', async (kind, label) => {
@@ -705,7 +706,7 @@ describe('create filter modal', () => {
 		});
 
 		describe('"Size" condition', () => {
-			const sizeField = (): HTMLElement => screen.getByRole('spinbutton', { name: 'Size' });
+			const sizeField = (): HTMLElement => screen.getByRole('spinbutton', { name: 'Size*' });
 
 			it('starts from 1 MB and saves it as it is', async () => {
 				const onConfirm = vi.fn();
@@ -726,19 +727,18 @@ describe('create filter modal', () => {
 				);
 			});
 
-			it('brings back the last number when the field is left empty', async () => {
+			it('keeps the field empty and create disabled until a number is typed', async () => {
 				const onConfirm = vi.fn();
 				const { user } = setupCreateFilterModal({ onConfirm });
 
 				await fillFilterName(user, 'My filter');
 				await selectRowKind(user, 'Size');
 				await user.clear(sizeField());
-				await user.type(sizeField(), '25');
-				await user.clear(sizeField());
-				expect(createButton()).toBeDisabled();
 				await user.tab();
 
-				expect(sizeField()).toHaveValue(25);
+				expect(sizeField()).toHaveValue(null);
+				expect(createButton()).toBeDisabled();
+				await user.type(sizeField(), '25');
 				expect(createButton()).toBeEnabled();
 				await user.click(createButton());
 				expect(onConfirm).toHaveBeenCalledWith(
