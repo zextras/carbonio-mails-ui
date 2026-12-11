@@ -71,7 +71,7 @@ const HeaderCondition: FC<ComponentProps> = ({ t, activeIndex }): ReactElement =
 		<>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
 				<Input
-					backgroundColor="gray5"
+					background="gray5"
 					value={header}
 					label={`${t('settings.label.header_name', 'Header name')}*`}
 					onChange={handleHeaderChange}
@@ -88,7 +88,7 @@ const HeaderCondition: FC<ComponentProps> = ({ t, activeIndex }): ReactElement =
 			</Container>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
 				<Input
-					backgroundColor="gray5"
+					background="gray5"
 					label={`${t('settings.label.value', 'Value')}*`}
 					onChange={handleValueChange}
 				/>

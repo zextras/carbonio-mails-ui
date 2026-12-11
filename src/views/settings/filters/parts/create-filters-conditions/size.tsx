@@ -15,7 +15,6 @@ import React, {
 
 import { Input, Container } from '@zextras/carbonio-design-system';
 import type { TFunction } from 'i18next';
-import { includes } from 'lodash';
 
 import type { FilterTestLists } from 'types/filters';
 import { CreateFilterContext } from 'views/settings/filters/parts/create-filter-context';
@@ -36,7 +35,7 @@ type ComponentProps = {
 
 const splitSize = (s: string): { size: string; unit: string } => {
 	const unit = s.slice(-1);
-	return includes(['M', 'G', 'K'], unit) ? { size: s.slice(0, -1), unit } : { size: s, unit: '' };
+	return ['M', 'G', 'K'].includes(unit) ? { size: s.slice(0, -1), unit } : { size: s, unit: '' };
 };
 
 const SizeCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): ReactElement => {
@@ -136,7 +135,7 @@ const SizeCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 					onChange={handleSizeChange}
 					onBlur={handleSizeBlur}
 					value={size}
-					backgroundColor="gray5"
+					background="gray5"
 				/>
 			</Container>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
