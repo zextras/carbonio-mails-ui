@@ -4,9 +4,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import type { TFunction } from 'i18next';
+
+import type { FilterActions } from 'types/filters';
 import {
 	findDefaultValue,
 	firstRowTest,
+	getButtonInfo,
 	hasConditionToFillIn,
 	mergeRowsByKind
 } from 'views/settings/filters/parts/utils';
@@ -125,6 +129,39 @@ describe('Utils', () => {
 			]
 		])('is false for %s', (_, tests) => {
 			expect(hasConditionToFillIn({ condition: 'anyof', ...tests })).toBe(false);
+		});
+	});
+
+	describe('getButtonInfo', () => {
+		const t = ((_key: string, defaultValue: string) => defaultValue) as unknown as TFunction;
+		const REQUIRED = 'Fill in the required fields to create the filter';
+		const filledTests = { condition: 'anyof', headerTest: [{ header: 'subject', value: 'x' }] };
+		const markRead: FilterActions = [{ actionFlag: [{ flagName: 'read' }] }];
+
+		it.each([
+			['the filter name', '', filledTests, markRead],
+			['a condition', 'My filter', { condition: 'anyof' }, markRead],
+			['the tag', 'My filter', filledTests, [{ actionTag: [{ tagName: '' }] }]],
+			[
+				'the destination folder',
+				'My filter',
+				filledTests,
+				[{ actionFileInto: [{ folderPath: '' }] }]
+			],
+			['the redirect address', 'My filter', filledTests, [{ actionRedirect: [{ a: '' }] }]]
+		])('disables the button with the same message when %s is empty', (_, name, tests, actions) => {
+			const info = getButtonInfo(
+				name,
+				{ filterActions: actions as FilterActions, filterTests: [tests] },
+				t
+			);
+			expect(info).toEqual([true, REQUIRED]);
+		});
+
+		it('enables Create, or Save when editing, once every required field is filled in', () => {
+			const filters = { filterActions: markRead, filterTests: [filledTests] };
+			expect(getButtonInfo('My filter', filters, t)).toEqual([false, 'Create']);
+			expect(getButtonInfo('My filter', filters, t, false)).toEqual([false, 'Save']);
 		});
 	});
 });

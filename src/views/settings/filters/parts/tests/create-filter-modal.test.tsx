@@ -566,7 +566,7 @@ describe('create filter modal', () => {
 			await user.hover(createButton());
 
 			expect(
-				await screen.findByText('Fill in every condition in order to save the filter')
+				await screen.findByText('Fill in the required fields to create the filter')
 			).toBeVisible();
 		});
 
