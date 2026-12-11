@@ -497,7 +497,7 @@ export const getSubjectTest = (): FilterTestsByKind['headerTest'] => ({
 
 export const getSubjectRowTests = (): FilterTestLists => ({ headerTest: [getSubjectTest()] });
 
-const FIELDS_TO_FILL_IN = ['header', 'value', 's', 'd'];
+const FIELDS_TO_FILL_IN = new Set(['header', 'value', 's', 'd']);
 
 /** Empty, a size with a unit and no number ("K"), or a date the picker could not read ("Invalid date") */
 const isNotFilledIn = (field: string, value: string): boolean =>
@@ -516,9 +516,7 @@ export const hasConditionToFillIn = (tests: Record<string, unknown>): boolean =>
 		rowTests.some((test) =>
 			Object.entries(test).some(
 				([field, value]) =>
-					FIELDS_TO_FILL_IN.includes(field) &&
-					typeof value === 'string' &&
-					isNotFilledIn(field, value)
+					FIELDS_TO_FILL_IN.has(field) && typeof value === 'string' && isNotFilledIn(field, value)
 			)
 		)
 	);
