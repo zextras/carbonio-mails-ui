@@ -94,7 +94,7 @@ export const ShowTag = ({
 	return (
 		<Row padding={{ right: 'small' }} minWidth="12.5rem">
 			<ChipInput
-				placeholder={t('label.tag', 'Tag')}
+				placeholder={`${t('label.tag', 'Tag')}*`}
 				background="gray4"
 				defaultValue={[]}
 				options={tagChipOptions}

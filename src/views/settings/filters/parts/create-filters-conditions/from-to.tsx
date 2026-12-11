@@ -125,7 +125,7 @@ const FromToCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): 
 					backgroundColor="gray5"
 					value={value}
 					onChange={handleValueChange}
-					label={t('settings.keyword', 'Keyword')}
+					label={`${t('settings.keyword', 'Keyword')}*`}
 				/>
 			</Container>
 		</>

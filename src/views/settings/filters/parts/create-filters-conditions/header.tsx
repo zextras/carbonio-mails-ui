@@ -30,7 +30,7 @@ const HeaderCondition: FC<ComponentProps> = ({ t, activeIndex }): ReactElement =
 
 	const [loadData, setLoadData] = useState(false);
 	const [query, setQuery] = useState({ stringComparison: 'contains' });
-	const [header, setHeader] = useState('header');
+	const [header, setHeader] = useState('');
 	const [value, setValue] = useState('');
 
 	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
@@ -70,7 +70,12 @@ const HeaderCondition: FC<ComponentProps> = ({ t, activeIndex }): ReactElement =
 	return (
 		<>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
-				<Input backgroundColor="gray5" defaultValue="header" onChange={handleHeaderChange} />
+				<Input
+					background="gray5"
+					value={header}
+					label={`${t('settings.label.header_name', 'Header name')}*`}
+					onChange={handleHeaderChange}
+				/>
 			</Container>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
 				<CustomSelect
@@ -82,7 +87,11 @@ const HeaderCondition: FC<ComponentProps> = ({ t, activeIndex }): ReactElement =
 				/>
 			</Container>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
-				<Input backgroundColor="gray5" onChange={handleValueChange} />
+				<Input
+					background="gray5"
+					label={`${t('settings.label.value', 'Value')}*`}
+					onChange={handleValueChange}
+				/>
 			</Container>
 		</>
 	);

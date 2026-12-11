@@ -11,7 +11,11 @@ import { v4 as uuidv4 } from 'uuid';
 import DefaultCondition from 'views/settings/filters/parts/create-filters-conditions/default';
 import CustomSelect from 'views/settings/filters/parts/custom-select';
 import { getRowFunc } from 'views/settings/filters/parts/get-row';
-import { getStatusOptions, findDefaultValue } from 'views/settings/filters/parts/utils';
+import {
+	getStatusOptions,
+	findDefaultValue,
+	getSubjectRowTests
+} from 'views/settings/filters/parts/utils';
 
 type FilterConditionRowrops = {
 	tmpFilter: {
@@ -47,7 +51,7 @@ export const FilterConditionRow: FC<FilterConditionRowrops> = ({
 			label: 'Subject',
 			index: newFilters.length,
 			id: uuidv4(),
-			filterTests: [{}],
+			filterTests: [getSubjectRowTests()],
 			comp: <DefaultCondition t={t} activeIndex={newFilters.length} />
 		});
 		setNewFilters(previousNewFilters);

@@ -7,9 +7,15 @@
 import React from 'react';
 
 import { TFunction } from 'i18next';
-import { concat, find, forEach, isMatch, omit, reduce } from 'lodash';
+import { concat, find, flatMap, isMatch, omit, reduce } from 'lodash';
 
-import { FilterAction, FilterActions, FilterTest, FilterTestLists } from 'types/filters';
+import {
+	FilterAction,
+	FilterActions,
+	FilterTest,
+	FilterTestLists,
+	FilterTestsByKind
+} from 'types/filters';
 import { ACTION_OPTIONS } from 'views/settings/filters/constants';
 import type { ACTION_OPTION_KEYS } from 'views/settings/filters/constants';
 import { ActionMarkAsComponent } from 'views/settings/filters/parts/filter-actions/action-mark-as-component';
@@ -140,6 +146,9 @@ export const getSizeOptions = (t: TFunction): SizeOption[] => [
 ];
 
 type SizeUnit = { label: string; value: '' | 'K' | 'M' | 'G' };
+/** A new Size condition starts as "1 MB", so its number is never empty */
+export const DEFAULT_SIZE = '1';
+export const DEFAULT_SIZE_UNIT = 'M';
 export const getSizeUnit = (t: TFunction): SizeUnit[] => [
 	{ label: t('settings.b', 'B'), value: '' },
 	{
@@ -479,8 +488,43 @@ export function findDefaultValue<T>(
 ): ObjectWithLabelValue<T> | undefined {
 	return find(list, (item) => isMatch(item, { value: key }));
 }
+/** The test a new condition row shows: Subject contains an empty keyword */
+export const getSubjectTest = (): FilterTestsByKind['headerTest'] => ({
+	header: 'subject',
+	stringComparison: 'contains',
+	value: ''
+});
+
+export const getSubjectRowTests = (): FilterTestLists => ({ headerTest: [getSubjectTest()] });
+
+const FIELDS_TO_FILL_IN = new Set(['header', 'value', 's', 'd']);
+
+/** Empty, a size with a unit and no number ("K"), or a date the picker could not read ("Invalid date") */
+const isNotFilledIn = (field: string, value: string): boolean =>
+	value.trim() === '' ||
+	(field === 's' && !/\d/.test(value)) ||
+	(field === 'd' && Number.isNaN(Number(value)));
+
+/**
+ * A rule without tests, or with an empty value (contains ""), applies its actions to every message; a size or a
+ * date without a value can't be saved
+ */
+export const hasConditionToFillIn = (tests: Record<string, unknown>): boolean => {
+	const rowTests = flatMap(omit(tests, 'condition'), (list) => (Array.isArray(list) ? list : []));
+	return (
+		rowTests.length === 0 ||
+		rowTests.some((test) =>
+			Object.entries(test).some(
+				([field, value]) =>
+					FIELDS_TO_FILL_IN.has(field) && typeof value === 'string' && isNotFilledIn(field, value)
+			)
+		)
+	);
+};
+
 type Filters = {
 	filterActions: FilterActions;
+	filterTests: Array<Record<string, unknown>>;
 };
 
 export const getButtonInfo = (
@@ -490,53 +534,18 @@ export const getButtonInfo = (
 	isCreate = true
 ): [boolean, string] => {
 	const action = filters.filterActions[0];
-	if (filterName.length === 0) {
-		return [true, t('settings.label.filter_name_required', 'Filter name is required')];
-	}
-	if ('actionTag' in action) {
-		let isEmpty = false;
-		forEach(action.actionTag, (actionTag) => {
-			if (actionTag.tagName === '') isEmpty = true;
-		});
-		if (isEmpty) {
-			return [
-				true,
-				t(
-					'settings.tag_name_required',
-					'Fill in the "Tag" field in order to complete the action "Tag with".'
-				)
-			];
-		}
-	}
-	if ('actionFileInto' in action) {
-		let isEmpty = false;
-		forEach(action.actionFileInto, (files) => {
-			if (files.folderPath === '') isEmpty = true;
-		});
-		if (isEmpty) {
-			return [
-				true,
-				t(
-					'settings.folder_path_required',
-					'Select a destination folder in order to complete the action "Move into folder".'
-				)
-			];
-		}
-	}
-	if ('actionRedirect' in action) {
-		let isEmpty = false;
-		forEach(action.actionRedirect, (address) => {
-			if (address.a === '') isEmpty = true;
-		});
-		if (isEmpty) {
-			return [
-				true,
-				t(
-					'settings.address_required',
-					'Fill in the "Address" field in order to complete the action "Redirect to Address".'
-				)
-			];
-		}
+	const hasRequiredFieldEmpty =
+		filterName.length === 0 ||
+		hasConditionToFillIn(filters.filterTests[0]) ||
+		('actionTag' in action && action.actionTag.some(({ tagName }) => tagName === '')) ||
+		('actionFileInto' in action &&
+			action.actionFileInto.some(({ folderPath }) => folderPath === '')) ||
+		('actionRedirect' in action && action.actionRedirect.some(({ a }) => a === ''));
+	if (hasRequiredFieldEmpty) {
+		return [
+			true,
+			t('settings.required_fields_to_fill_in', 'Fill in the required fields to create the filter')
+		];
 	}
 	return [false, isCreate ? t('label.create', 'Create') : t('label.save', 'Save')];
 };

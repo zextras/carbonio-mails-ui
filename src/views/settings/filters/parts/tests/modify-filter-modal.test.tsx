@@ -13,7 +13,7 @@ import { map, mapValues, omit } from 'lodash';
 import { setupTest } from '@test-setup';
 import { getFilterRulesResponse } from 'api/tests/fixtures/get-filter-rules-response';
 import { normalizeFilterRulesFromSoap } from 'normalizations/normalize-filter-rules';
-import { Filter } from 'types/filters';
+import { AllFiltersTest, Filter } from 'types/filters';
 import { ModifyFilterModal } from 'views/settings/filters/parts/modify-filter/modify-filter-modal';
 
 const FILTER_NAME_LABEL = 'Filter Name*';
@@ -237,7 +237,7 @@ describe('modify filter modal', () => {
 		await user.click(within(screen.getByTestId(FILTER_CONDITIONS)).getAllByTestId(REMOVE_ICON)[0]);
 		await user.click(within(screen.getByTestId(FILTER_CONDITIONS)).getAllByText('From')[0]);
 		await user.click(within(screen.getByTestId('dropdown-popper-list')).getByText('Subject'));
-		const keywords = screen.getAllByRole('textbox', { name: 'Keyword' });
+		const keywords = screen.getAllByRole('textbox', { name: 'Keyword*' });
 		await user.type(keywords[0], 'new subject');
 		await user.type(keywords[1], ' code');
 		await act(async () => {
@@ -264,7 +264,7 @@ describe('modify filter modal', () => {
 			/>
 		);
 		const keywords = (): Array<HTMLInputElement> =>
-			screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Keyword' });
+			screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Keyword*' });
 		expect(await screen.findByDisplayValue('secret')).toBeVisible();
 
 		await user.click(within(screen.getByTestId(FILTER_CONDITIONS)).getAllByTestId(REMOVE_ICON)[0]);
@@ -281,6 +281,108 @@ describe('modify filter modal', () => {
 			bodyTest: [expect.objectContaining({ value: 'secret code' })]
 		});
 	});
+
+	it('keeps save disabled while an added condition row is empty', async () => {
+		const onConfirm = vi.fn();
+		const { user } = setupTest(
+			<ModifyFilterModal
+				isIncoming
+				onClose={vi.fn()}
+				onModifyConfirm={onConfirm}
+				selectedFilter={mockFilter({ name: 'Test Filter' })}
+			/>
+		);
+		expect(await screen.findByDisplayValue('invoice')).toBeVisible();
+
+		await user.type(screen.getByRole('textbox', { name: FILTER_NAME_LABEL }), ' renamed');
+		await user.click(
+			within(screen.getByTestId(FILTER_CONDITIONS)).getByTestId('icon: PlusOutline')
+		);
+
+		expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+		await user.type(screen.getAllByRole('textbox', { name: 'Keyword*' })[1], 'receipt');
+		await act(async () => {
+			await user.click(screen.getByRole('button', { name: 'Save' }));
+		});
+
+		const saved: Filter = onConfirm.mock.calls[0][0];
+		expect(saved.filterTests[0].headerTest).toEqual([
+			{ header: 'subject', stringComparison: 'contains', value: 'invoice' },
+			{ header: 'subject', stringComparison: 'contains', value: 'receipt' }
+		]);
+	});
+
+	it('opens a rule saved without conditions with a condition row to fill in', async () => {
+		const onConfirm = vi.fn();
+		// as GetFilterRules returns a rule saved without tests: no condition either
+		const selectedFilter: Filter = {
+			...mockFilter({ name: 'Test Filter' }),
+			filterTests: [{} as AllFiltersTest]
+		};
+		const { user } = setupTest(
+			<ModifyFilterModal
+				isIncoming
+				onClose={vi.fn()}
+				onModifyConfirm={onConfirm}
+				selectedFilter={selectedFilter}
+			/>
+		);
+		const keyword = await screen.findByRole('textbox', { name: 'Keyword*' });
+		await user.type(screen.getByRole('textbox', { name: FILTER_NAME_LABEL }), ' renamed');
+
+		expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+		await user.type(keyword, 'invoice');
+		await act(async () => {
+			await user.click(screen.getByRole('button', { name: 'Save' }));
+		});
+
+		const saved: Filter = onConfirm.mock.calls[0][0];
+		expect(saved.filterTests[0]).toEqual({
+			condition: 'anyof',
+			headerTest: [{ header: 'subject', stringComparison: 'contains', value: 'invoice' }]
+		});
+	});
+
+	it.each([
+		[
+			{ numberComparison: 'over', s: '10M' },
+			{ numberComparison: 'over', s: '20M' }
+		],
+		[
+			{ numberComparison: 'over', negative: '1', s: '10K' },
+			{ numberComparison: 'over', negative: '1', s: '20K' }
+		]
+	])(
+		'keeps the unit and comparison of a saved "Size" condition %o when only its number changes',
+		async (sizeTest, expected) => {
+			const onConfirm = vi.fn();
+			const selectedFilter: Filter = {
+				...mockFilter({ name: 'Test Filter' }),
+				filterTests: [{ condition: 'anyof', sizeTest: [sizeTest] }]
+			} as Filter;
+			const { user } = setupTest(
+				<ModifyFilterModal
+					isIncoming
+					onClose={vi.fn()}
+					onModifyConfirm={onConfirm}
+					selectedFilter={selectedFilter}
+				/>
+			);
+			const size = await screen.findByRole('spinbutton', { name: 'Size*' });
+			expect(size).toHaveValue(10);
+
+			await user.clear(size);
+			await user.type(size, '20');
+			await act(async () => {
+				await user.click(screen.getByRole('button', { name: 'Save' }));
+			});
+
+			const saved: Filter = onConfirm.mock.calls[0][0];
+			expect(saved.filterTests[0].sizeTest).toEqual([expected]);
+		}
+	);
 });
 
 /** A rule of the real GetFilterRules fixture, normalized as the settings load it */
