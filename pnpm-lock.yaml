@@ -2809,7 +2809,7 @@ packages:
       react-dom: ^18.3.1
 
   '@zextras/carbonio-search-ui@https://codeload.github.com/zextras/carbonio-search-ui/tar.gz/d30a64b91134dbfc0f0e746b7ae15e1e4a16c87e':
-    resolution: {tarball: https://codeload.github.com/zextras/carbonio-search-ui/tar.gz/d30a64b91134dbfc0f0e746b7ae15e1e4a16c87e}
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/zextras/carbonio-search-ui/tar.gz/d30a64b91134dbfc0f0e746b7ae15e1e4a16c87e}
     version: 0.1.40
     engines: {node: v24, pnpm: '>=10'}
     peerDependencies:
