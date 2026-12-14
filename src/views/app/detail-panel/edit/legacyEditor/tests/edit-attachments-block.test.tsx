@@ -17,6 +17,7 @@ import { setupTest } from '@test-setup';
 import { setupEditorStore } from '__test__/generators/editor-store';
 import { generateEditorV2Case } from '__test__/generators/editors';
 import { generateMessage } from '__test__/generators/generateMessage';
+import { computeDraftSaveAllowedStatus } from 'store/editor/hooks/statuses';
 import { addEditor } from 'store/editor/index';
 import { useEditorsStore } from 'store/editor/store';
 import { UnsavedAttachment } from 'types/attachments';
@@ -187,6 +188,78 @@ describe('Attachments visualization', () => {
 			await screen.findByTestId(`attachment-container-${baseAttachment.filename}`);
 			expect(screen.getByTestId(uploadStatusTestId)).toBeInTheDocument();
 			expect(screen.queryByRole('button')).not.toBeInTheDocument();
+		});
+	});
+
+	describe('Deleting an attachment that is not saved yet', () => {
+		const deleteButtonTestId = 'btn-delete-attachment';
+		const failedUpload: UnsavedAttachment = {
+			filename: 'failed.txt',
+			contentType: 'text/plain',
+			size: 1000,
+			isInline: false,
+			uploadId: 'upload-1',
+			uploadStatus: { status: 'aborted', abortReason: 'Network Error' }
+		};
+
+		it('should delete an attachment whose upload failed, and then allow saving the draft', async () => {
+			setupEditorStore({ editors: [] });
+			const editor = generateNewMessageEditor();
+			addEditor({ id: editor.id, editor });
+			useEditorsStore.getState().addUnsavedAttachment(editor.id, { ...failedUpload });
+			expect(
+				computeDraftSaveAllowedStatus(useEditorsStore.getState().editors[editor.id]).allowed
+			).toBe(false);
+
+			const { user } = setupTest(<EditAttachmentsBlock editorId={editor.id} />);
+			const container = await screen.findByTestId(`attachment-container-${failedUpload.filename}`);
+			expect(container).toHaveStyleRule('display', 'flex', { target: /:hover/ });
+			await user.hover(container);
+			await user.click(screen.getByTestId(deleteButtonTestId));
+
+			expect(
+				screen.queryByTestId(`attachment-container-${failedUpload.filename}`)
+			).not.toBeInTheDocument();
+			expect(
+				computeDraftSaveAllowedStatus(useEditorsStore.getState().editors[editor.id]).allowed
+			).toBe(true);
+		});
+
+		it('should not offer to delete an attachment from Files before the draft is saved', async () => {
+			setupEditorStore({ editors: [] });
+			const editor = generateNewMessageEditor();
+			addEditor({ id: editor.id, editor });
+			useEditorsStore.getState().addUnsavedAttachment(editor.id, {
+				filename: 'from-files.txt',
+				contentType: 'text/plain',
+				size: 1000,
+				isInline: false,
+				aid: 'files-aid-1'
+			});
+
+			setupTest(<EditAttachmentsBlock editorId={editor.id} />);
+
+			const container = await screen.findByTestId('attachment-container-from-files.txt');
+			expect(container).toHaveStyleRule('display', 'none', { target: /:hover/ });
+			expect(screen.queryByTestId(deleteButtonTestId)).not.toBeInTheDocument();
+		});
+
+		it('should not offer to delete an uploaded attachment before the draft is saved', async () => {
+			setupEditorStore({ editors: [] });
+			const editor = generateNewMessageEditor();
+			addEditor({ id: editor.id, editor });
+			useEditorsStore.getState().addUnsavedAttachment(editor.id, {
+				...failedUpload,
+				filename: 'uploaded.txt',
+				aid: 'uploaded-aid-1',
+				uploadStatus: { status: 'completed', progress: 100 }
+			});
+
+			setupTest(<EditAttachmentsBlock editorId={editor.id} />);
+
+			const container = await screen.findByTestId('attachment-container-uploaded.txt');
+			expect(container).toHaveStyleRule('display', 'none', { target: /:hover/ });
+			expect(screen.queryByTestId(deleteButtonTestId)).not.toBeInTheDocument();
 		});
 	});
 

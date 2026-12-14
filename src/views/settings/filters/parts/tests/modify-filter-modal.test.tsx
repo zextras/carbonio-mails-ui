@@ -7,7 +7,7 @@
 
 import React, { act } from 'react';
 
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { map, mapValues, omit } from 'lodash';
 
 import { setupTest } from '@test-setup';
@@ -17,6 +17,9 @@ import { Filter } from 'types/filters';
 import { ModifyFilterModal } from 'views/settings/filters/parts/modify-filter/modify-filter-modal';
 
 const FILTER_NAME_LABEL = 'Filter Name*';
+const ACTIONS_PANEL = 'actions-panel';
+const FILTER_CONDITIONS = 'filter-conditions';
+const REMOVE_ICON = 'icon: MinusOutline';
 
 describe('modify filter modal', () => {
 	it('should display modal with current saved actions', async () => {
@@ -24,18 +27,7 @@ describe('modify filter modal', () => {
 			<ModifyFilterModal
 				isIncoming
 				onClose={vi.fn()}
-				selectedFilter={{
-					name: 'Test Filter',
-					active: true,
-					filterTests: [],
-					filterActions: [
-						{
-							actionKeep: [{}],
-							actionTag: [{ tagName: 'tag 1' }],
-							actionFlag: [{ flagName: 'flagged' }]
-						}
-					]
-				}}
+				selectedFilter={mockFilter({ name: 'Test Filter' })}
 				onModifyConfirm={vi.fn()}
 			/>
 		);
@@ -76,7 +68,7 @@ describe('modify filter modal', () => {
 		await act(async () => {
 			await user.click(saveButton);
 		});
-		expect(onConfirm).toHaveBeenCalledWith({ ...selectedFilter, filterTests: [{}] });
+		expect(onConfirm).toHaveBeenCalledWith(selectedFilter);
 	});
 
 	it('should call onConfirm with updated filter name after clicking save button', async () => {
@@ -194,6 +186,101 @@ describe('modify filter modal', () => {
 		expect(await screen.findByText('Edit sparse')).toBeVisible();
 		expect(screen.getByRole('textbox', { name: FILTER_NAME_LABEL })).toHaveValue('sparse');
 	});
+
+	it('shows and saves the remaining actions after removing the first one', async () => {
+		const onConfirm = vi.fn();
+		const { user } = setupTest(
+			<ModifyFilterModal
+				isIncoming
+				onClose={vi.fn()}
+				onModifyConfirm={onConfirm}
+				selectedFilter={savedRule(0)}
+			/>
+		);
+		expect(await screen.findByText('Move Into Folder')).toBeVisible();
+
+		await user.click(within(screen.getAllByTestId(ACTIONS_PANEL)[0]).getByTestId(REMOVE_ICON));
+
+		const rows = screen.getAllByTestId(ACTIONS_PANEL);
+		expect(rows).toHaveLength(2);
+		expect(within(rows[0]).getByText('Tag with')).toBeVisible();
+		expect(within(rows[1]).getByText('Mark as')).toBeVisible();
+		expect(screen.queryByText('Move Into Folder')).not.toBeInTheDocument();
+
+		await act(async () => {
+			await user.click(screen.getByRole('button', { name: 'Save' }));
+		});
+
+		const saved: Filter = onConfirm.mock.calls[0][0];
+		expect(saved.filterActions).toEqual([
+			{
+				actionTag: [{ tagName: 't1' }],
+				actionFlag: [{ flagName: 'flagged' }],
+				actionStop: [{}]
+			}
+		]);
+	});
+
+	it('saves the rows below a removed one after changing the kind of one and editing another', async () => {
+		const onConfirm = vi.fn();
+		const selectedFilter = savedRule(0);
+		const { user } = setupTest(
+			<ModifyFilterModal
+				isIncoming
+				onClose={vi.fn()}
+				onModifyConfirm={onConfirm}
+				selectedFilter={selectedFilter}
+			/>
+		);
+		expect(await screen.findByDisplayValue('boss@example.com')).toBeVisible();
+
+		await user.click(within(screen.getByTestId(FILTER_CONDITIONS)).getAllByTestId(REMOVE_ICON)[0]);
+		await user.click(within(screen.getByTestId(FILTER_CONDITIONS)).getAllByText('From')[0]);
+		await user.click(within(screen.getByTestId('dropdown-popper-list')).getByText('Subject'));
+		const keywords = screen.getAllByRole('textbox', { name: 'Keyword' });
+		await user.type(keywords[0], 'new subject');
+		await user.type(keywords[1], ' code');
+		await act(async () => {
+			await user.click(screen.getByRole('button', { name: 'Save' }));
+		});
+
+		const saved: Filter = onConfirm.mock.calls[0][0];
+		expect(saved.filterTests[0]).toEqual({
+			...omit(selectedFilter.filterTests[0], ['headerTest', 'addressTest', 'bodyTest']),
+			headerTest: [expect.objectContaining({ header: 'subject', value: 'new subject' })],
+			bodyTest: [expect.objectContaining({ value: 'secret code' })]
+		});
+	});
+
+	it('saves the remaining conditions as edited after removing the first one', async () => {
+		const onConfirm = vi.fn();
+		const selectedFilter = savedRule(0);
+		const { user } = setupTest(
+			<ModifyFilterModal
+				isIncoming
+				onClose={vi.fn()}
+				onModifyConfirm={onConfirm}
+				selectedFilter={selectedFilter}
+			/>
+		);
+		const keywords = (): Array<HTMLInputElement> =>
+			screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Keyword' });
+		expect(await screen.findByDisplayValue('secret')).toBeVisible();
+
+		await user.click(within(screen.getByTestId(FILTER_CONDITIONS)).getAllByTestId(REMOVE_ICON)[0]);
+		expect(keywords().map((input) => input.value)).toEqual(['boss@example.com', 'secret']);
+
+		await user.type(keywords()[1], ' code');
+		await act(async () => {
+			await user.click(screen.getByRole('button', { name: 'Save' }));
+		});
+
+		const saved: Filter = onConfirm.mock.calls[0][0];
+		expect(saved.filterTests[0]).toEqual({
+			...omit(selectedFilter.filterTests[0], ['headerTest', 'bodyTest']),
+			bodyTest: [expect.objectContaining({ value: 'secret code' })]
+		});
+	});
 });
 
 /** A rule of the real GetFilterRules fixture, normalized as the settings load it */
@@ -214,7 +301,12 @@ function mockFilter({
 	return {
 		name,
 		active: true,
-		filterTests: [],
+		filterTests: [
+			{
+				condition: 'anyof',
+				headerTest: [{ header: 'subject', stringComparison: 'contains', value: 'invoice' }]
+			}
+		],
 		filterActions: [
 			{
 				actionKeep: [{}],
