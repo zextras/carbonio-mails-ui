@@ -1,3 +1,7 @@
+## <small>1.54.3 (2026-12-14)</small>
+
+* fix(CO-4973): let the user delete an attachment whose upload failed (#1471) ([f54f0a9](https://github.com/zextras/carbonio-mails-ui/commit/f54f0a9)), closes [#1471](https://github.com/zextras/carbonio-mails-ui/issues/1471)
+
 ## <small>1.54.2 (2026-12-14)</small>
 
 * fix(CO-4994): save the "Address in" filter condition the user sees (#1480) ([61a39da](https://github.com/zextras/carbonio-mails-ui/commit/61a39da)), closes [#1480](https://github.com/zextras/carbonio-mails-ui/issues/1480)
