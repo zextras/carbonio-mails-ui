@@ -3,9 +3,10 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-import React, { FC, ReactElement, useMemo, useCallback } from 'react';
+import React, { cloneElement, FC, ReactElement, useMemo, useCallback } from 'react';
 
 import { Button, Container, Padding, Tooltip } from '@zextras/carbonio-design-system';
+import { v4 as uuidv4 } from 'uuid';
 
 import DefaultCondition from 'views/settings/filters/parts/create-filters-conditions/default';
 import CustomSelect from 'views/settings/filters/parts/custom-select';
@@ -20,6 +21,7 @@ type FilterConditionRowrops = {
 		key: string;
 		label: string;
 		index: number;
+		id: string;
 		filterTests: Array<any>;
 		comp: ReactElement;
 	};
@@ -44,6 +46,7 @@ export const FilterConditionRow: FC<FilterConditionRowrops> = ({
 			key: 'subject',
 			label: 'Subject',
 			index: newFilters.length,
+			id: uuidv4(),
 			filterTests: [{}],
 			comp: <DefaultCondition t={t} activeIndex={newFilters.length} />
 		});
@@ -88,7 +91,8 @@ export const FilterConditionRow: FC<FilterConditionRowrops> = ({
 				/>
 			</Container>
 
-			{tmpFilter.comp}
+			{/* the stored component writes to the row at its index, which changes when a row above is removed */}
+			{cloneElement(tmpFilter.comp, { activeIndex: Number.parseInt(index, 10) })}
 
 			<Container orientation="horizontal" mainAlignment="flex-end">
 				<Tooltip label={t('settings.add_condition', 'Add new condition')} placement="top">

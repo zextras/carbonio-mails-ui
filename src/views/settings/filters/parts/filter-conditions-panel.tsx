@@ -61,7 +61,7 @@ export const FilterConditionsPanel: FC<FilterTestConditionRowProps> = ({
 			<Container padding={{ top: 'small' }} data-testid={'filter-conditions'}>
 				{map(newFilters, (tmpFilter, index) => (
 					<FilterConditionRow
-						key={`tmp-filter-${tmpFilter.key}-${index}`}
+						key={`tmp-filter-${tmpFilter.key}-${tmpFilter.id}`}
 						index={index}
 						tmpFilter={tmpFilter}
 						compProps={compProps}

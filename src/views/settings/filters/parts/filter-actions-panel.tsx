@@ -66,7 +66,7 @@ export const FilterActionsPanel: FC<ComponentProps> = ({ compProps }): ReactElem
 			<Container padding={{ top: 'small' }} mainAlignment="flex-start">
 				{map(actions, (action, index: number) => (
 					<FilterActionRow
-						key={`filter-action-row-${index}`}
+						key={action.id}
 						mailForwardingEnabled={zimbraFeatureMailForwardingInFiltersEnabled}
 						getOptionsTranslations={optionsTranslationFactory}
 						onAddNewAction={onAddAction}
