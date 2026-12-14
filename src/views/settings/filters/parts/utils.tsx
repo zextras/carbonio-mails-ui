@@ -250,7 +250,7 @@ export const getFromOptions = (t: TFunction): FromOption[] => [
 	}
 ];
 
-type InOption = {
+export type InOption = {
 	label: string;
 	value: {
 		key: 'in' | 'myTest';
