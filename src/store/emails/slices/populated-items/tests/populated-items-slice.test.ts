@@ -6,7 +6,7 @@
 
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { ErrorSoapBodyResponse } from '@zextras/carbonio-shell-ui';
-import { FOLDERS, useTags } from '@zextras/carbonio-ui-commons';
+import { FOLDERS, ParticipantRole, useTags } from '@zextras/carbonio-ui-commons';
 import { omit } from 'lodash';
 import type { Mock } from 'vitest';
 
@@ -171,6 +171,62 @@ describe('store-populated-items-slice', () => {
 
 				expect(message1.current?.parts).toEqual(newParts);
 			});
+		});
+
+		describe('Updating Participants', () => {
+			const from = { type: ParticipantRole.FROM, address: 'me@example.com' };
+			const keptRecipient = { type: ParticipantRole.TO, address: 'kept@example.com' };
+			const removedRecipient = { type: ParticipantRole.TO, address: 'removed@example.com' };
+			const cc = { type: ParticipantRole.CARBON_COPY, address: 'cc@example.com' };
+
+			const populateCompleteMessage = (): void => {
+				populateMessagesInEmailStore({
+					messageGeneratorParams: [
+						{ id: '1', from, to: [keptRecipient, removedRecipient], cc: [cc], isComplete: true }
+					]
+				});
+			};
+
+			it('replaces the stored participants with all the ones of an incomplete message, so the removed ones are not kept', async () => {
+				populateCompleteMessage();
+				// e.g. the response of a draft saved again, which has no isComplete
+				const savedMessage = omit(
+					generateMessage({ id: '1', from, to: [keptRecipient], cc: [cc], subject: 'saved' }),
+					'isComplete'
+				) as MailMessage;
+
+				await act(async () => {
+					updateMessages([savedMessage]);
+				});
+
+				const { result } = renderHook(() => useMessageById('1'));
+				await waitFor(() => expect(result.current?.subject).toBe('saved'));
+				expect(result.current?.participants).toEqual([from, keptRecipient, cc]);
+				expect(result.current?.isComplete).toBe(true);
+			});
+
+			it.each`
+				description                        | participants
+				${'no participants'}               | ${undefined}
+				${'an empty list of participants'} | ${[]}
+			`(
+				'keeps the stored participants when the incomplete message has $description',
+				async ({ participants }) => {
+					populateCompleteMessage();
+					const updatedMessage = {
+						...omit(generateMessage({ id: '1', subject: 'updated' }), 'isComplete'),
+						participants
+					} as MailMessage;
+
+					await act(async () => {
+						updateMessages([updatedMessage]);
+					});
+
+					const { result } = renderHook(() => useMessageById('1'));
+					await waitFor(() => expect(result.current?.subject).toBe('updated'));
+					expect(result.current?.participants).toEqual([from, keptRecipient, removedRecipient, cc]);
+				}
+			);
 		});
 
 		it('does not update messages without id', async () => {
@@ -576,6 +632,57 @@ describe('store-populated-items-slice', () => {
 			const { result } = renderHook(() => useMessageById('1'));
 
 			expect(result.current?.parent).toEqual(FOLDERS.INBOX);
+		});
+
+		describe('participants', () => {
+			const sender = { type: ParticipantRole.FROM, address: 'me@example.com' };
+			const recipient = { type: ParticipantRole.TO, address: 'to@example.com' };
+			const cc = { type: ParticipantRole.CARBON_COPY, address: 'cc@example.com' };
+
+			it('keeps the recipients of a message when the notification lists only its sender', async () => {
+				setMessagesInSearchSlice([
+					generateMessage({ id: '1', from: sender, to: [recipient], cc: [cc] })
+				]);
+
+				await act(async () => {
+					handleNotifyMessagesModified([{ id: '1', participants: [sender], subject: 'changed' }]);
+				});
+
+				const { result } = renderHook(() => useMessageById('1'));
+				await waitFor(() => expect(result.current?.subject).toBe('changed'));
+				expect(result.current?.participants).toEqual([sender, recipient, cc]);
+			});
+
+			it('takes the sender from the notification', async () => {
+				const newSender = { type: ParticipantRole.FROM, address: 'other-identity@example.com' };
+				setMessagesInSearchSlice([generateMessage({ id: '1', from: sender, to: [recipient] })]);
+
+				await act(async () => {
+					handleNotifyMessagesModified([{ id: '1', participants: [newSender] }]);
+				});
+
+				const { result } = renderHook(() => useMessageById('1'));
+				await waitFor(() => expect(result.current?.participants).toEqual([newSender, recipient]));
+			});
+
+			it.each`
+				description                        | participants
+				${'no participants'}               | ${undefined}
+				${'an empty list of participants'} | ${[]}
+			`(
+				'keeps the participants of a message when the notification has $description',
+				async ({ participants }) => {
+					setMessagesInSearchSlice([generateMessage({ id: '1', from: sender, to: [recipient] })]);
+
+					await act(async () => {
+						handleNotifyMessagesModified([{ id: '1', read: true, participants }]);
+					});
+
+					const { result } = renderHook(() => useMessageById('1'));
+					await waitFor(() => expect(result.current?.read).toBe(true));
+					expect(result.current?.participants).toEqual([sender, recipient]);
+				}
+			);
 		});
 
 		describe('tags', () => {

@@ -9,14 +9,19 @@ import React from 'react';
 import { faker } from '@faker-js/faker';
 import { act, waitFor, within } from '@testing-library/react';
 import { Board, getBoardContextById } from '@zextras/carbonio-shell-ui';
-import { FOLDERS } from '@zextras/carbonio-ui-commons';
+import { FOLDERS, ParticipantRole } from '@zextras/carbonio-ui-commons';
 import { ErrorSoapBodyResponse } from '@zextras/carbonio-ui-soap-lib';
+import { omit } from 'lodash';
 import { http, HttpResponse } from 'msw';
 import type { Mock } from 'vitest';
 import { create } from 'zustand';
 
 import { getSetupServer } from '../../../../../../__test__/vitest-setup';
-import { updateMessages } from '../../../../../../store/emails/store';
+import {
+	getMessageById,
+	handleNotifyMessagesModified,
+	updateMessages
+} from '../../../../../../store/emails/store';
 import { setupHook, setupTest, screen } from '@test-setup';
 import {
 	addBoard,
@@ -42,6 +47,7 @@ import { useConvForwardAsAttachmentFn } from 'hooks/actions/use-conv-forward-as-
 import { useEditorsStore } from 'store/editor';
 import { generateNewMessageEditor } from 'store/editor/editor-generators';
 import { getSoapMailMessage } from 'store/emails/actions/tests/test-utils';
+import { MailMessage } from 'types/messages';
 import { GetMsgRequest, GetMsgResponse } from 'types/soap/get-msg';
 import { EditViewBoardContext } from 'views/app/detail-panel/edit/edit-view-board';
 import EditViewController from 'views/app/detail-panel/edit/edit-view-controller';
@@ -355,6 +361,56 @@ describe('EditViewController', () => {
 		const attachment = await screen.findByTestId('attachment-container-Sent between users.eml');
 		expect(within(attachment).getByText('Sent between users.eml')).toBeVisible();
 		expect(within(attachment).getByText('2.42 KB')).toBeVisible();
+	});
+
+	it('should edit a draft saved again with the recipients it was saved with', async () => {
+		getUserSettings.mockReturnValue({
+			attrs: {},
+			props: [],
+			prefs: { zimbraPrefComposeFormat: 'html' }
+		});
+		const from = { type: ParticipantRole.FROM, address: 'me@example.com' };
+		const keptRecipient = { type: ParticipantRole.TO, address: 'kept@example.com' };
+		const removedRecipient = { type: ParticipantRole.TO, address: 'removed@example.com' };
+		// the draft opened in the reading pane is complete
+		const [draft] = populateMessagesInEmailStore({
+			messageGeneratorParams: [
+				{
+					folderId: FOLDERS.DRAFTS,
+					from,
+					to: [keptRecipient, removedRecipient],
+					isComplete: true,
+					truncated: false,
+					html: true
+				}
+			]
+		});
+		// it is saved again without a recipient, then the server notifies the change with the sender only
+		act(() => {
+			updateMessages([
+				omit({ ...draft, participants: [from, keptRecipient] }, 'isComplete') as MailMessage
+			]);
+			handleNotifyMessagesModified([
+				{ id: draft.id, participants: [from], subject: 'notified subject' }
+			]);
+		});
+		await waitFor(() => expect(getMessageById(draft.id).subject).toBe('notified subject'));
+		const boardMock = createBoardMock({
+			originAction: EditViewActions.EDIT_AS_DRAFT,
+			originActionTargetId: draft.id
+		});
+		useBoard.mockReturnValue(boardMock);
+		const getMsgCalled = vi.fn();
+		createSoapAPIInterceptor('GetMsg', messageMock).finally(getMsgCalled);
+
+		await act(async () => setupTest(<EditViewController />));
+
+		// the editors of the previous tests are still in the store
+		const editor = Object.values(useEditorsStore.getState().editors).find(
+			({ did }) => did === draft.id
+		);
+		expect(editor?.recipients.to.map(({ address }) => address)).toEqual([keptRecipient.address]);
+		expect(getMsgCalled).not.toHaveBeenCalled();
 	});
 
 	describe('Files nodes passed when the board is opened', () => {
