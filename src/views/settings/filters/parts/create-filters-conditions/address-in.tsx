@@ -24,7 +24,8 @@ import {
 	getInOptions,
 	getFolderOptions,
 	findDefaultValue,
-	firstRowTest
+	firstRowTest,
+	InOption
 } from 'views/settings/filters/parts/utils';
 
 type ComponentProps = {
@@ -33,60 +34,24 @@ type ComponentProps = {
 	defaultValue?: FilterTestLists;
 };
 
+type Sender = InOption['value'];
+
 const AddressInCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): ReactElement => {
 	const fromOptions = useMemo(() => getFromOptions(t), [t]);
 	const inOptions = useMemo(() => getInOptions(t), [t]);
 	const folderOptions = useMemo(() => getFolderOptions(t), [t]);
-	const [query, setQuery] = useState({ header: 'from' });
-	const [header, setHeader] = useState('FROM');
-	const [sender, setSender] = useState({ key: '', value: {} });
-	const [type, setType] = useState('addressBookTest');
-	const [loadData, setLoadData] = useState(false);
 
-	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
-	useEffect(() => {
-		if (loadData) {
-			const tmpFilters = newFilters.slice();
-
-			tmpFilters[activeIndex] = {
-				...tmpFilters[activeIndex],
-				filterTests: [
-					sender.key === 'in'
-						? {
-								addressBookTest: [{ header, type: 'contacts', ...sender.value }]
-							}
-						: {
-								contactRankingTest: [{ header, type: 'contacts', ...sender.value }]
-							}
-				]
-			};
-			setNewFilters(tmpFilters);
-			setLoadData(false);
-		}
-	}, [activeIndex, newFilters, setNewFilters, loadData, query, header, sender]);
-
-	const handleFromChange = useCallback((arg: string) => {
-		setHeader(arg);
-		setLoadData(true);
-	}, []);
-
-	const handleSenderChange = useCallback((arg: { key: string; value: object }) => {
-		setSender(arg);
-		setLoadData(true);
-	}, []);
-
-	const handleTypeChange = useCallback((arg: string) => {
-		setType(arg);
-		setLoadData(true);
-	}, []);
-
-	const defaultFromOption = useMemo(() => {
+	const savedHeader = useMemo(() => {
 		const test = firstRowTest(defaultValue);
-		if (test) {
-			return findDefaultValue(fromOptions, 'header' in test ? test.header : undefined);
-		}
-		return fromOptions[0];
-	}, [fromOptions, defaultValue]);
+		return test && 'header' in test ? test.header : undefined;
+	}, [defaultValue]);
+
+	const defaultFromOption = useMemo(
+		// a saved header can be in any case ("from", "to,cc")
+		() =>
+			defaultValue ? findDefaultValue(fromOptions, savedHeader?.toUpperCase()) : fromOptions[0],
+		[fromOptions, defaultValue, savedHeader]
+	);
 
 	const defaultInOption = useMemo(() => {
 		const test = firstRowTest(defaultValue);
@@ -99,22 +64,53 @@ const AddressInCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }
 		return inOptions[0];
 	}, [inOptions, defaultValue]);
 
-	const showFolderOption = useMemo(() => {
-		if (defaultValue) {
-			const test = Object.keys(defaultValue)[0];
-			if (test === 'meTest' || sender.key === 'myTest') return false;
-			return true;
-		}
-		return sender.key !== 'myTest';
-	}, [defaultValue, sender]);
+	const defaultFolderOption = useMemo(
+		() => (defaultValue?.contactRankingTest ? folderOptions[1] : folderOptions[0]),
+		[folderOptions, defaultValue]
+	);
 
-	const defaultFolderOption = useMemo(() => {
-		if (defaultValue) {
-			const test = Object.keys(defaultValue)[0];
-			return test === 'contactRankingTest' ? folderOptions[1] : folderOptions[0];
+	// the selects start from the saved condition, so that changing one of them keeps the others
+	const [header, setHeader] = useState<string>(defaultFromOption?.value ?? savedHeader ?? 'FROM');
+	const [sender, setSender] = useState<Sender>(defaultInOption.value);
+	const [type, setType] = useState<string>(defaultFolderOption.value);
+	const [loadData, setLoadData] = useState(false);
+
+	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
+	useEffect(() => {
+		if (loadData) {
+			const tmpFilters = newFilters.slice();
+			const testKind = sender.key === 'myTest' ? 'meTest' : type;
+
+			tmpFilters[activeIndex] = {
+				...tmpFilters[activeIndex],
+				filterTests: [
+					{
+						[testKind]: [{ header, ...(sender.value.negative ? { negative: true } : {}) }]
+					}
+				]
+			};
+			setNewFilters(tmpFilters);
+			setLoadData(false);
 		}
-		return folderOptions[0];
-	}, [folderOptions, defaultValue]);
+	}, [activeIndex, newFilters, setNewFilters, loadData, header, sender, type]);
+
+	const handleFromChange = useCallback((arg: string) => {
+		setHeader(arg);
+		setLoadData(true);
+	}, []);
+
+	const handleSenderChange = useCallback((arg: Sender) => {
+		setSender(arg);
+		setLoadData(true);
+	}, []);
+
+	const handleTypeChange = useCallback((arg: string) => {
+		setType(arg);
+		setLoadData(true);
+	}, []);
+
+	const showFolderOption = sender.key !== 'myTest';
+
 	return (
 		<>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
