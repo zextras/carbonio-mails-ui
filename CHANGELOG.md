@@ -1,3 +1,8 @@
+## <small>1.54.2 (2026-12-14)</small>
+
+* fix(CO-4994): save the "Address in" filter condition the user sees (#1480) ([61a39da](https://github.com/zextras/carbonio-mails-ui/commit/61a39da)), closes [#1480](https://github.com/zextras/carbonio-mails-ui/issues/1480)
+* fix(CO-4995): keep each filter condition and action row in step after a row is removed (#1478) ([483fadc](https://github.com/zextras/carbonio-mails-ui/commit/483fadc)), closes [#1478](https://github.com/zextras/carbonio-mails-ui/issues/1478)
+
 ## <small>1.54.1 (2026-12-11)</small>
 
 * fix(CO-4966): reopen the editor when send later cannot save the draft, and wait for a running save ( ([a8c9e39](https://github.com/zextras/carbonio-mails-ui/commit/a8c9e39)), closes [#1470](https://github.com/zextras/carbonio-mails-ui/issues/1470)
