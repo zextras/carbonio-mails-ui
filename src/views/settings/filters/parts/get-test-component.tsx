@@ -35,12 +35,7 @@ const isHeaderNamed = (name: string, test: FilterTest | undefined): boolean =>
 export const getTestComponent = ({ name, index, test, t }: GetTestComponent): ReactElement => {
 	if (isHeaderNamed(name, firstRowTest(test))) {
 		return (
-			<HeaderCondition
-				t={t}
-				activeIndex={index}
-				defaultValue={test}
-				key={`tmp-filter-${name}-${Date.now()}`}
-			/>
+			<HeaderCondition t={t} activeIndex={index} defaultValue={test} key={`tmp-filter-${name}`} />
 		);
 	}
 	switch (name) {
