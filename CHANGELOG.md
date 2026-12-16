@@ -1,3 +1,14 @@
+## <small>1.54.5 (2026-12-16)</small>
+
+* fix(CO-4992): keep a mail filter from being saved with a condition left empty (#1479) ([89b7e94](https://github.com/zextras/carbonio-mails-ui/commit/89b7e94)), closes [#1479](https://github.com/zextras/carbonio-mails-ui/issues/1479)
+* chore(deps): update babel to v7.29.20 (#1483) ([38a342f](https://github.com/zextras/carbonio-mails-ui/commit/38a342f)), closes [#1483](https://github.com/zextras/carbonio-mails-ui/issues/1483)
+* chore(deps): update dependency @testing-library/user-event to v14.6.15 (#1484) ([ce99425](https://github.com/zextras/carbonio-mails-ui/commit/ce99425)), closes [#1484](https://github.com/zextras/carbonio-mails-ui/issues/1484)
+* chore(deps): update dependency @types/react to v18.3.33 (#1485) ([a85e0af](https://github.com/zextras/carbonio-mails-ui/commit/a85e0af)), closes [#1485](https://github.com/zextras/carbonio-mails-ui/issues/1485)
+* chore(deps): update dependency @zextras/carbonio-search-ui to v0.1.43 (#1487) ([de1fb6e](https://github.com/zextras/carbonio-mails-ui/commit/de1fb6e)), closes [#1487](https://github.com/zextras/carbonio-mails-ui/issues/1487)
+* chore(deps): update dependency playwright to v1.66.0 (#1489) ([af92f77](https://github.com/zextras/carbonio-mails-ui/commit/af92f77)), closes [#1489](https://github.com/zextras/carbonio-mails-ui/issues/1489)
+* chore(deps): update dependency zextras/jenkins-lib-common to v5.6.8 (#1482) ([b2612dc](https://github.com/zextras/carbonio-mails-ui/commit/b2612dc)), closes [#1482](https://github.com/zextras/carbonio-mails-ui/issues/1482)
+* chore(deps): update dependency zextras/jenkins-lib-common to v5.6.9 (#1486) ([4e89440](https://github.com/zextras/carbonio-mails-ui/commit/4e89440)), closes [#1486](https://github.com/zextras/carbonio-mails-ui/issues/1486)
+
 ## <small>1.54.4 (2026-12-14)</small>
 
 * fix(CO-4969): keep the recipients of a draft saved again (#1472) ([66eddd6](https://github.com/zextras/carbonio-mails-ui/commit/66eddd6)), closes [#1472](https://github.com/zextras/carbonio-mails-ui/issues/1472)
