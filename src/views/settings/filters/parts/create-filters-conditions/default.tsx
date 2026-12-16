@@ -98,7 +98,7 @@ const DefaultCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }):
 				<Input
 					backgroundColor="gray5"
 					value={value}
-					label={t('settings.keyword', 'Keyword')}
+					label={`${t('settings.keyword', 'Keyword')}*`}
 					onChange={handleValueChange}
 				/>
 			</Container>

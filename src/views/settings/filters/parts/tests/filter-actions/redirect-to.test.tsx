@@ -32,6 +32,11 @@ describe('Redirect To', () => {
 
 		expect(screen.getByText('test label')).toBeVisible();
 	});
+	it('marks the address as required', () => {
+		setupTest(<RedirectTo defaultValue={[]} onChange={vi.fn()} />);
+
+		expect(screen.getByText('Address*')).toBeVisible();
+	});
 	it('it should call onChange only when adding the first value', async () => {
 		const onChangeFn = vi.fn();
 

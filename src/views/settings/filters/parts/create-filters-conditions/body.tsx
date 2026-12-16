@@ -85,7 +85,7 @@ const BodyCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 			<Container minWidth="30%" padding={{ right: 'small' }}>
 				<Input
 					onChange={handleValueChange}
-					label={t('settings.keyword', 'Keyword') as string}
+					label={`${t('settings.keyword', 'Keyword')}*`}
 					backgroundColor="gray5"
 					value={value}
 				/>

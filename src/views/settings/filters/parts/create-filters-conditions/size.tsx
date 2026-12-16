@@ -15,12 +15,17 @@ import React, {
 
 import { Input, Container } from '@zextras/carbonio-design-system';
 import type { TFunction } from 'i18next';
-import { includes } from 'lodash';
 
 import type { FilterTestLists } from 'types/filters';
 import { CreateFilterContext } from 'views/settings/filters/parts/create-filter-context';
 import CustomSelect from 'views/settings/filters/parts/custom-select';
-import { getSizeOptions, getSizeUnit, findDefaultValue } from 'views/settings/filters/parts/utils';
+import {
+	getSizeOptions,
+	getSizeUnit,
+	findDefaultValue,
+	DEFAULT_SIZE,
+	DEFAULT_SIZE_UNIT
+} from 'views/settings/filters/parts/utils';
 
 type ComponentProps = {
 	t: TFunction;
@@ -28,13 +33,29 @@ type ComponentProps = {
 	defaultValue?: FilterTestLists;
 };
 
+const splitSize = (s: string): { size: string; unit: string } => {
+	const unit = s.slice(-1);
+	return ['M', 'G', 'K'].includes(unit) ? { size: s.slice(0, -1), unit } : { size: s, unit: '' };
+};
+
 const SizeCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): ReactElement => {
 	const sizeOptions = useMemo(() => getSizeOptions(t), [t]);
 	const sizeUnitsOptions = useMemo(() => getSizeUnit(t), [t]);
-	const [query, setQuery] = useState({ numberComparison: 'under' });
-	const [sizeUnit, setSizeUnit] = useState('');
-	const [size, setSize] = useState('');
-	const [loadData, setLoadData] = useState(false);
+	// a new row, or a saved one without a number, starts as 1 MB
+	const [initial] = useState(() => {
+		const saved = splitSize(defaultValue?.sizeTest?.[0]?.s ?? '');
+		return /\d/.test(saved.size)
+			? { ...saved, fromSaved: true }
+			: { size: DEFAULT_SIZE, unit: DEFAULT_SIZE_UNIT, fromSaved: false };
+	});
+	const [query, setQuery] = useState<{ numberComparison: string; negative?: string }>(() => ({
+		numberComparison: defaultValue?.sizeTest?.[0]?.numberComparison ?? 'under',
+		...(defaultValue?.sizeTest?.[0]?.negative ? { negative: '1' } : {})
+	}));
+	const [sizeUnit, setSizeUnit] = useState(initial.unit);
+	const [size, setSize] = useState(initial.size);
+	// a saved size without a number is replaced by the default: the rule gets it too
+	const [loadData, setLoadData] = useState(!!defaultValue && !initial.fromSaved);
 	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
 
 	useEffect(() => {
@@ -81,27 +102,11 @@ const SizeCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 				: sizeOptions[0],
 		[defaultValue, sizeOptions]
 	);
-	const defaultSizeUnitOption = useMemo(() => {
-		if (defaultValue) {
-			const sizeArray = (defaultValue?.sizeTest?.[0]?.s ?? '').split('');
-			const unit = sizeArray.pop();
-			if (includes(['M', 'G', 'K'], unit)) {
-				return findDefaultValue(sizeUnitsOptions, unit);
-			}
-			return findDefaultValue(sizeUnitsOptions, '');
-		}
-		return sizeUnitsOptions[0];
-	}, [defaultValue, sizeUnitsOptions]);
+	const defaultSizeUnitOption = useMemo(
+		() => findDefaultValue(sizeUnitsOptions, initial.unit),
+		[initial.unit, sizeUnitsOptions]
+	);
 
-	useEffect(() => {
-		if (defaultValue && defaultValue?.sizeTest) {
-			const sizeArray = (defaultValue?.sizeTest?.[0]?.s ?? '').split('');
-			const unit = sizeArray.pop();
-			if (includes(['M', 'G', 'K'], unit)) {
-				setSize(sizeArray.join(''));
-			} else setSize(defaultValue?.sizeTest?.[0]?.s ?? '');
-		}
-	}, [defaultValue]);
 	return (
 		<>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
@@ -114,7 +119,13 @@ const SizeCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 				/>
 			</Container>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
-				<Input type="number" onChange={handleSizeChange} value={size} backgroundColor="gray5" />
+				<Input
+					type="number"
+					label={`${t('label.size', 'Size')}*`}
+					onChange={handleSizeChange}
+					value={size}
+					background="gray5"
+				/>
 			</Container>
 			<Container minWidth="20%" maxWidth="20%" padding={{ right: 'small' }}>
 				<CustomSelect

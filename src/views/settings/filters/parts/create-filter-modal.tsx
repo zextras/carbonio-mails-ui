@@ -18,7 +18,11 @@ import ModalFooter from 'views/settings/filters/parts/create-filter-modal-footer
 import DefaultCondition from 'views/settings/filters/parts/create-filters-conditions/default';
 import { FilterActionsPanel } from 'views/settings/filters/parts/filter-actions-panel';
 import { FilterConditionsPanel } from 'views/settings/filters/parts/filter-conditions-panel';
-import { getButtonInfo, mergeRowsByKind } from 'views/settings/filters/parts/utils';
+import {
+	getButtonInfo,
+	getSubjectRowTests,
+	mergeRowsByKind
+} from 'views/settings/filters/parts/utils';
 
 type ComponentProps = {
 	onClose: () => void;
@@ -50,7 +54,7 @@ const CreateFilterModal: FC<ComponentProps> = ({
 			name: filterName,
 			key: 'subject',
 			label: 'Subject',
-			filterTests: [{}],
+			filterTests: [getSubjectRowTests()],
 			index: 0,
 			id: uuidv4(),
 			comp: <DefaultCondition t={t} activeIndex={0} />
