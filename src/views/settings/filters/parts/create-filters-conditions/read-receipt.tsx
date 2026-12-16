@@ -19,7 +19,11 @@ import type { TFunction } from 'i18next';
 import type { FilterTestLists } from 'types/filters';
 import { CreateFilterContext } from 'views/settings/filters/parts/create-filter-context';
 import CustomSelect from 'views/settings/filters/parts/custom-select';
-import { getReadReceiptOptions } from 'views/settings/filters/parts/utils';
+import {
+	fieldsNotShown,
+	getReadReceiptOptions,
+	toTestFields
+} from 'views/settings/filters/parts/utils';
 
 type ComponentProps = {
 	t: TFunction;
@@ -33,11 +37,17 @@ const ReadReceiptCondition: FC<ComponentProps> = ({
 	defaultValue
 }): ReactElement => {
 	const existsOptions = useMemo(() => getReadReceiptOptions(t), [t]);
-	const [query, setQuery] = useState({
-		header: 'Content-Type',
-		stringComparison: 'Contains',
-		value: 'message/disposition-notification'
-	});
+	const savedTest = defaultValue?.mimeHeaderTest?.[0];
+	const defaultSelection = useMemo(
+		() => (savedTest?.negative ? existsOptions[1] : existsOptions[0]),
+		[existsOptions, savedTest]
+	);
+	const [query, setQuery] = useState<{
+		header: string;
+		stringComparison: string;
+		value: string;
+		negative?: string;
+	}>(defaultSelection.value);
 	const [loadData, setLoadData] = useState(false);
 	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
 
@@ -48,7 +58,12 @@ const ReadReceiptCondition: FC<ComponentProps> = ({
 				...tmpFilters[activeIndex],
 				filterTests: [
 					{
-						mimeHeaderTest: [query]
+						mimeHeaderTest: [
+							{
+								...fieldsNotShown(savedTest, ['header', 'stringComparison', 'value']),
+								...toTestFields(query)
+							}
+						]
 					}
 				]
 			};
@@ -56,7 +71,7 @@ const ReadReceiptCondition: FC<ComponentProps> = ({
 			setNewFilters(tmpFilters);
 			setLoadData(false);
 		}
-	}, [activeIndex, newFilters, setNewFilters, loadData, query]);
+	}, [activeIndex, newFilters, setNewFilters, loadData, query, savedTest]);
 
 	const handleQueryChange = useCallback(
 		(arg: { header: string; stringComparison: string; value: string }) => {
@@ -66,12 +81,6 @@ const ReadReceiptCondition: FC<ComponentProps> = ({
 		[]
 	);
 
-	const defaultSelection = useMemo(() => {
-		if (defaultValue) {
-			return defaultValue?.dateTest?.[0].negative ? existsOptions[0] : existsOptions[1];
-		}
-		return existsOptions[0];
-	}, [existsOptions, defaultValue]);
 	return (
 		<>
 			<Container minWidth="60%" maxWidth="60%" padding={{ right: 'small' }}>

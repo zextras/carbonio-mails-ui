@@ -21,8 +21,11 @@ import { CreateFilterContext } from 'views/settings/filters/parts/create-filter-
 import CustomSelect from 'views/settings/filters/parts/custom-select';
 import {
 	getConditionStatements,
+	fieldsNotShown,
 	findDefaultValue,
-	getDomainOptions
+	getDomainOptions,
+	savedOptionValue,
+	toTestFields
 } from 'views/settings/filters/parts/utils';
 
 type ComponentProps = {
@@ -35,16 +38,31 @@ const FromToCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): 
 	const conditionStatementsOptions = useMemo(() => getConditionStatements(t), [t]);
 	const domainOptions = useMemo(() => getDomainOptions(t), [t]);
 
+	const savedTest = defaultValue?.addressTest?.[0];
+
+	const defaultSelection = useMemo(
+		() =>
+			defaultValue
+				? findDefaultValue(
+						conditionStatementsOptions,
+						savedOptionValue(savedTest, 'stringComparison')
+					)
+				: conditionStatementsOptions[2],
+		[conditionStatementsOptions, defaultValue, savedTest]
+	);
+
+	const defaultDomain = useMemo(
+		() => (defaultValue ? findDefaultValue(domainOptions, savedTest?.part) : domainOptions[0]),
+		[domainOptions, defaultValue, savedTest]
+	);
+
 	const [loadData, setLoadData] = useState(false);
-	const [value, setValue] = useState('');
-	const [part, setPart] = useState('all');
-	const [selectValue, setSelectValue] = useState({ stringComparison: 'contains' });
+	const [value, setValue] = useState(savedTest?.value ?? '');
+	const [part, setPart] = useState<string>(savedTest?.part ?? 'all');
+	const [selectValue, setSelectValue] = useState<{ stringComparison: string; negative?: string }>(
+		defaultSelection?.value ?? conditionStatementsOptions[2].value
+	);
 	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
-	useEffect(() => {
-		if (defaultValue && defaultValue?.addressTest) {
-			setValue(defaultValue?.addressTest?.[0]?.value ?? '');
-		}
-	}, [defaultValue]);
 	useEffect(() => {
 		if (loadData) {
 			const tmpFilters = newFilters.slice();
@@ -54,14 +72,22 @@ const FromToCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): 
 				filterTests: [
 					{
 						...tmpFilters[activeIndex].filterTests[0],
-						addressTest: [{ header: tmpFilters[activeIndex].key, ...selectValue, value, part }]
+						addressTest: [
+							{
+								...fieldsNotShown(savedTest, ['header', 'part', 'stringComparison', 'value']),
+								header: tmpFilters[activeIndex].key,
+								...toTestFields(selectValue),
+								value,
+								part
+							}
+						]
 					}
 				]
 			};
 			setNewFilters(tmpFilters);
 			setLoadData(false);
 		}
-	}, [selectValue, activeIndex, newFilters, setNewFilters, value, loadData, part]);
+	}, [selectValue, activeIndex, newFilters, setNewFilters, value, loadData, part, savedTest]);
 
 	const handleStatementChange = useCallback((arg: { stringComparison: string }) => {
 		setSelectValue(arg);
@@ -77,29 +103,6 @@ const FromToCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): 
 		setPart(arg);
 		setLoadData(true);
 	}, []);
-	const defaultSelection = useMemo(
-		() =>
-			defaultValue
-				? findDefaultValue(
-						conditionStatementsOptions,
-						defaultValue.addressTest?.[0]?.negative
-							? {
-									stringComparison: defaultValue?.addressTest?.[0]?.stringComparison,
-									negative: '1'
-								}
-							: { stringComparison: defaultValue?.addressTest?.[0]?.stringComparison }
-					)
-				: conditionStatementsOptions[2],
-		[conditionStatementsOptions, defaultValue]
-	);
-
-	const defaultDomain = useMemo(
-		() =>
-			defaultValue
-				? findDefaultValue(domainOptions, defaultValue.addressTest?.[0]?.part)
-				: domainOptions[0],
-		[domainOptions, defaultValue]
-	);
 	return (
 		<>
 			<Container minWidth="30%" maxWidth="30%" padding={{ right: 'small' }}>

@@ -15,12 +15,17 @@ import React, {
 
 import { Input, Container } from '@zextras/carbonio-design-system';
 import type { TFunction } from 'i18next';
-import { find } from 'lodash';
 
 import type { FilterTestLists } from 'types/filters';
 import { CreateFilterContext } from 'views/settings/filters/parts/create-filter-context';
 import CustomSelect from 'views/settings/filters/parts/custom-select';
-import { getConditionStatements } from 'views/settings/filters/parts/utils';
+import {
+	fieldsNotShown,
+	findDefaultValue,
+	getConditionStatements,
+	savedOptionValue,
+	toTestFields
+} from 'views/settings/filters/parts/utils';
 
 type ComponentProps = {
 	t: TFunction;
@@ -30,9 +35,24 @@ type ComponentProps = {
 
 const DefaultCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): ReactElement => {
 	const conditionStatementsOptions = useMemo(() => getConditionStatements(t), [t]);
+	const savedTest = defaultValue?.headerTest?.[0];
+
+	const defaultSelection = useMemo(
+		() =>
+			(savedTest &&
+				findDefaultValue(
+					conditionStatementsOptions,
+					savedOptionValue(savedTest, 'stringComparison')
+				)) ??
+			conditionStatementsOptions[2],
+		[conditionStatementsOptions, savedTest]
+	);
+
 	const [loadData, setLoadData] = useState(false);
-	const [value, setValue] = useState('');
-	const [selectValue, setSelectValue] = useState({ stringComparison: 'contains' });
+	const [value, setValue] = useState(savedTest?.value ?? '');
+	const [selectValue, setSelectValue] = useState<{ stringComparison: string; negative?: string }>(
+		defaultSelection.value
+	);
 	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
 
 	useEffect(() => {
@@ -44,19 +64,21 @@ const DefaultCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }):
 				filterTests: [
 					{
 						...tmpFilters?.[activeIndex]?.filterTests?.[0],
-						headerTest: [{ header: 'subject', ...selectValue, value }]
+						headerTest: [
+							{
+								...fieldsNotShown(savedTest, ['header', 'stringComparison', 'value']),
+								header: 'subject',
+								...toTestFields(selectValue),
+								value
+							}
+						]
 					}
 				]
 			};
 			setNewFilters(tmpFilters);
 			setLoadData(false);
 		}
-	}, [selectValue, activeIndex, newFilters, setNewFilters, value, loadData]);
-	useEffect(() => {
-		if (defaultValue && defaultValue?.headerTest) {
-			setValue(defaultValue?.headerTest?.[0]?.value ?? '');
-		}
-	}, [defaultValue]);
+	}, [selectValue, activeIndex, newFilters, setNewFilters, value, loadData, savedTest]);
 	const handleStatementChange = useCallback((arg: { stringComparison: string }) => {
 		setSelectValue(arg);
 		setLoadData(true);
@@ -66,22 +88,6 @@ const DefaultCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }):
 		setValue(ev.target.value);
 		setLoadData(true);
 	}, []);
-
-	const previousOption = useMemo(
-		() =>
-			defaultValue?.headerTest?.[0].negative
-				? { stringComparison: defaultValue?.headerTest?.[0]?.stringComparison, negative: '1' }
-				: { stringComparison: defaultValue?.headerTest?.[0].stringComparison },
-		[defaultValue]
-	);
-
-	const defaultSelection = useMemo(
-		() =>
-			defaultValue
-				? find(conditionStatementsOptions, { value: previousOption })
-				: conditionStatementsOptions[2],
-		[conditionStatementsOptions, defaultValue, previousOption]
-	);
 
 	return (
 		<>
