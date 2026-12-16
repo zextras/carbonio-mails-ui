@@ -21,7 +21,8 @@ import { EmailsStoreState } from 'types/search';
 import { PartialIncompleteMessage } from 'views/sidebar/commons/types';
 
 /**
- * Conversations in notifications list only their senders: keep the other participants already known.
+ * Conversations in notifications list only their senders, and so do the messages of a modify notification
+ * (e.g. a draft saved again): keep the other participants already known.
  * Notifications carry no recipients, so a recipient of a message that left the conversation stays until a
  * search or GetConv reloads it.
  */
@@ -231,9 +232,18 @@ function handleNotifyMessagesModified(
 			partialMessages.forEach((partialData) => {
 				const existingMessage = populatedItemsSlice.messages[partialData.id];
 				if (existingMessage) {
+					const { participants, ...changedFields } = partialData;
 					populatedItemsSlice.messages[partialData.id] = {
 						...existingMessage,
-						...partialData
+						...changedFields,
+						...(participants?.length
+							? {
+									participants: keepKnownRecipients(
+										existingMessage.participants ?? [],
+										participants
+									)
+								}
+							: {})
 					};
 				}
 			});

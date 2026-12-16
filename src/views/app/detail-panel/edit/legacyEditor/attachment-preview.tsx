@@ -23,11 +23,7 @@ import {
 	getSizeDescription,
 	useAttachmentIconColor
 } from 'helpers/attachments';
-import {
-	isAttachmentUploading,
-	isSavedAttachment,
-	isUnsavedAttachment
-} from 'store/editor/editor-utils';
+import { isSavedAttachment, isUnsavedAttachment } from 'store/editor/editor-utils';
 import { useEditorUploadProcess } from 'store/editor/hooks/updload';
 import { getEditor, useEditorAttachments, useEditorSubject } from 'store/editor/index';
 import StyledWrapper from 'styled-wrapper';
@@ -127,11 +123,6 @@ export const AttachmentPreview: FC<AttachmentCardProps> = ({ editorId, attachmen
 	const attachmentExtensionColor = useMemo(() => attachItemColor, [attachItemColor]);
 	const isFilesAttachment = 'aid' in attachment && !('uploadId' in attachment);
 
-	const isUploading = useMemo<boolean>(
-		() => isUnsavedAttachment(attachment) && isAttachmentUploading(attachment),
-		[attachment]
-	);
-
 	const link = isSavedAttachment(attachment)
 		? getAttachmentsLink({
 				messageId: editor?.did ?? '',
@@ -151,7 +142,7 @@ export const AttachmentPreview: FC<AttachmentCardProps> = ({ editorId, attachmen
 	const isDeletable = useMemo(
 		() =>
 			isSavedAttachment(attachment) ||
-			(isUnsavedAttachment(attachment) && !isAttachmentUploading(attachment)),
+			(isUnsavedAttachment(attachment) && attachment.uploadStatus?.status === 'aborted'),
 		[attachment]
 	);
 
@@ -164,7 +155,7 @@ export const AttachmentPreview: FC<AttachmentCardProps> = ({ editorId, attachmen
 				height="fit"
 				background={isUnsavedAttachment(attachment) ? 'gray5' : 'gray3'}
 				data-testid={`attachment-container-${attachment.filename}`}
-				$hoverBarDisabled={isUploading || isUnsavedAttachment(attachment)}
+				$hoverBarDisabled={!isDeletable}
 			>
 				<Tooltip
 					label={

@@ -711,6 +711,29 @@ describe('sync data handler', () => {
 			});
 		});
 
+		it('should keep the recipients of a message when a modify notification lists only its sender', async () => {
+			const sender = { type: 'f' as const, address: 'draft-sender@example.com' };
+			const recipient = { type: 't' as const, address: 'draft-recipient@example.com' };
+			setMessagesInSearchSlice([
+				generateMessage({ id: '1', folderId: FOLDERS.DRAFTS, from: sender, to: [recipient] })
+			]);
+			// e.g. a draft saved again
+			mockShellSoapNotify({
+				modified: {
+					m: [{ id: '1', e: [{ t: sender.type, a: sender.address }], su: 'saved again' }],
+					mbx: [{ s: 0 }]
+				}
+			});
+
+			setupHook(() => useSyncDataHandler());
+
+			await waitFor(() => expect(getMessageById('1').subject).toBe('saved again'));
+			expect(getMessageById('1').participants).toEqual([
+				expect.objectContaining(sender),
+				expect.objectContaining(recipient)
+			]);
+		});
+
 		it('should trigger a notification when a new message is received', async () => {
 			const triggerNotificationSpy = vi.fn();
 			vi.spyOn(triggerNotification, 'triggerNotification').mockImplementation(
