@@ -7,10 +7,17 @@
 import { waitFor } from '@testing-library/react';
 import * as shellHooks from '@zextras/carbonio-shell-ui';
 import { FOLDERS, ParticipantRole } from '@zextras/carbonio-ui-commons';
+import { HttpResponse } from 'msw';
 
 import { getSoapMailMessage } from './test-utils';
 import { generateAccount } from '@test-utils/accounts/account-generator';
-import { createSoapAPIInterceptor } from '@test-utils/network/msw/create-api-interceptor';
+import {
+	createAPIInterceptor,
+	createSoapAPIInterceptor
+} from '@test-utils/network/msw/create-api-interceptor';
+import * as saveDraftApi from 'api/save-draft-soap-api';
+import { sendMsgFromEditor } from 'api/send-msg';
+import * as uploadFile from 'api/upload-file-api';
 import {
 	normalizeCompleteMailMessageFromSoap,
 	normalizePartialIncompleteMessageFromSoapNotify
@@ -23,6 +30,185 @@ import { SaveDraftRequest, SaveDraftResponse } from 'types/soap/save-draft';
 import { SoapMailParticipant } from 'types/soap/soap-mail-participant';
 
 describe('saveDraftEmailStoreAction', () => {
+	describe('recovery of a missing draft or temporary upload', () => {
+		const fault = (code: string, name: string, value: string): SaveDraftResponse => ({
+			Fault: { Detail: { Error: { Code: code, a: [{ n: name, _content: value }] } } }
+		});
+
+		afterEach(() => {
+			vi.restoreAllMocks();
+		});
+
+		it('creates a new draft with its attachments when the previous draft was deleted', async () => {
+			const editor = {
+				...generateEditor({ action: 'new' }),
+				did: '1002',
+				unsavedAttachments: [
+					{
+						filename: 'invoice.pdf',
+						aid: 'upload-1',
+						contentType: 'application/pdf',
+						size: 10,
+						isInline: false
+					}
+				]
+			} as MailsEditorV2;
+			const save = vi
+				.spyOn(saveDraftApi, 'saveDraftSoapApi')
+				.mockResolvedValueOnce(fault('mail.NO_SUCH_MSG', 'itemId', '1002'))
+				.mockResolvedValueOnce({});
+			await saveDraftEmailStoreAction({ editor });
+			expect(save).toHaveBeenCalledTimes(2);
+			expect(save.mock.calls[1][0].soapDraftMessageObj.id).toBeUndefined();
+			expect(save.mock.calls[1][0].soapDraftMessageObj.attach?.aid).toBe('upload-1');
+		});
+
+		it('does not recreate a draft when an existing attachment references the deleted message', async () => {
+			const editor = {
+				...generateEditor({ action: 'new' }),
+				did: '1002',
+				savedAttachments: [
+					{
+						filename: 'invoice.pdf',
+						messageId: '1002',
+						partName: '2',
+						contentType: 'application/pdf',
+						size: 10,
+						isInline: false
+					}
+				]
+			} as MailsEditorV2;
+			const missing = fault('mail.NO_SUCH_MSG', 'itemId', '1002');
+			const save = vi.spyOn(saveDraftApi, 'saveDraftSoapApi').mockResolvedValueOnce(missing);
+			expect(await saveDraftEmailStoreAction({ editor })).toEqual(missing);
+			expect(save).toHaveBeenCalledTimes(1);
+		});
+
+		it('does not recreate a draft when the fault identifies a different message', async () => {
+			const editor = { ...generateEditor({ action: 'new' }), did: '1002' } as MailsEditorV2;
+			const missing = fault('mail.NO_SUCH_MSG', 'itemId', '1003');
+			const save = vi.spyOn(saveDraftApi, 'saveDraftSoapApi').mockResolvedValueOnce(missing);
+			expect(await saveDraftEmailStoreAction({ editor })).toEqual(missing);
+			expect(save).toHaveBeenCalledTimes(1);
+		});
+
+		it('does not interpret an unqualified item ID as a draft in another account', async () => {
+			const editor = {
+				...generateEditor({ action: 'new' }),
+				did: 'another-account:1002'
+			} as MailsEditorV2;
+			const missing = fault('mail.NO_SUCH_MSG', 'itemId', '1002');
+			const save = vi.spyOn(saveDraftApi, 'saveDraftSoapApi').mockResolvedValueOnce(missing);
+			expect(await saveDraftEmailStoreAction({ editor })).toEqual(missing);
+			expect(save).toHaveBeenCalledTimes(1);
+		});
+
+		it('does not send a message when a missing draft attachment cannot be recovered', async () => {
+			const editor = {
+				...generateEditor({ action: 'new' }),
+				did: '1002',
+				draftSaveProcessStatus: { status: 'aborted', abortReason: 'Draft deleted' },
+				savedAttachments: [
+					{
+						filename: 'invoice.pdf',
+						messageId: '1002',
+						partName: '2',
+						contentType: 'application/pdf',
+						size: 10,
+						isInline: false
+					}
+				]
+			} as MailsEditorV2;
+			const missing = fault('mail.NO_SUCH_MSG', 'itemId', '1002');
+			vi.spyOn(saveDraftApi, 'saveDraftSoapApi').mockResolvedValueOnce(missing);
+			const send = createAPIInterceptor(
+				'post',
+				'/service/soap/SendMsgRequest',
+				HttpResponse.json()
+			);
+			expect(await sendMsgFromEditor({ editor })).toEqual(missing);
+			expect(send.getCalledTimes()).toBe(0);
+		});
+
+		it('refreshes a locally selected file after its temporary upload expires', async () => {
+			const sourceFile = new File(['original content'], 'invoice.pdf', { type: 'application/pdf' });
+			const editor = {
+				...generateEditor({ action: 'new' }),
+				did: '1002',
+				unsavedAttachments: [
+					{
+						filename: sourceFile.name,
+						aid: 'expired-upload',
+						uploadId: 'local-1',
+						sourceFile,
+						contentType: sourceFile.type,
+						size: sourceFile.size,
+						isInline: false
+					}
+				]
+			} as MailsEditorV2;
+			const save = vi
+				.spyOn(saveDraftApi, 'saveDraftSoapApi')
+				.mockResolvedValueOnce(fault('mail.NO_SUCH_UPLOAD', 'uploadId', 'expired-upload'))
+				.mockResolvedValueOnce({});
+			const upload = vi
+				.spyOn(uploadFile, 'uploadFileApi')
+				.mockResolvedValueOnce({ aid: 'fresh-upload' });
+			await saveDraftEmailStoreAction({ editor });
+			expect(upload).toHaveBeenCalledWith(sourceFile);
+			expect(save).toHaveBeenCalledTimes(2);
+			expect(save.mock.calls[1][0].soapDraftMessageObj.attach?.aid).toBe('fresh-upload');
+		});
+
+		it('does not discard an expired attachment when the original file is unavailable', async () => {
+			const editor = {
+				...generateEditor({ action: 'new' }),
+				unsavedAttachments: [
+					{
+						filename: 'external.pdf',
+						aid: 'expired-upload',
+						contentType: 'application/pdf',
+						size: 10,
+						isInline: false
+					}
+				]
+			} as MailsEditorV2;
+			const missing = fault('mail.NO_SUCH_UPLOAD', 'uploadId', 'expired-upload');
+			const save = vi.spyOn(saveDraftApi, 'saveDraftSoapApi').mockResolvedValueOnce(missing);
+			expect(await saveDraftEmailStoreAction({ editor })).toEqual(missing);
+			expect(save).toHaveBeenCalledTimes(1);
+		});
+
+		it('recovers the expired attachment and the deleted draft in the same save', async () => {
+			const sourceFile = new File(['invoice data'], 'invoice.pdf', { type: 'application/pdf' });
+			const editor = {
+				...generateEditor({ action: 'new' }),
+				did: '1002',
+				unsavedAttachments: [
+					{
+						filename: sourceFile.name,
+						aid: 'expired-upload',
+						uploadId: 'local-1',
+						sourceFile,
+						contentType: sourceFile.type,
+						size: sourceFile.size,
+						isInline: false
+					}
+				]
+			} as MailsEditorV2;
+			const save = vi
+				.spyOn(saveDraftApi, 'saveDraftSoapApi')
+				.mockResolvedValueOnce(fault('mail.NO_SUCH_UPLOAD', 'uploadId', 'expired-upload'))
+				.mockResolvedValueOnce(fault('mail.NO_SUCH_MSG', 'itemId', '1002'))
+				.mockResolvedValueOnce({});
+			vi.spyOn(uploadFile, 'uploadFileApi').mockResolvedValueOnce({ aid: 'fresh-upload' });
+			await saveDraftEmailStoreAction({ editor });
+			expect(save).toHaveBeenCalledTimes(3);
+			expect(save.mock.calls[2][0].soapDraftMessageObj.id).toBeUndefined();
+			expect(save.mock.calls[2][0].soapDraftMessageObj.attach?.aid).toBe('fresh-upload');
+		});
+	});
+
 	describe('Reply-To', () => {
 		const replyToAddress = 'replyTo@test.com';
 

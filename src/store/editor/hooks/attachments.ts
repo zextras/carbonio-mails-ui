@@ -157,6 +157,7 @@ export const useEditorAttachments = (editorId: MailsEditorV2['id']): EditorAttac
 					contentType: file.type,
 					size: file.size,
 					uploadId,
+					sourceFile: file,
 					isInline: areInline,
 					uploadStatus: {
 						status: 'running',

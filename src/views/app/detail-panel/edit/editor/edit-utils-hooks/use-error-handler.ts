@@ -74,6 +74,22 @@ export function getErrorSnackbarProps(error?: SoapSendMsgFault): {
 				message: getInvalidRecipientMessage(error),
 				timeout: TIMEOUTS.INVALID_EMAIL_RECIPIENT_TIMEOUT
 			};
+		case 'mail.NO_SUCH_MSG':
+			return {
+				message: t(
+					'label.draft_missing_reattach',
+					'The draft or an attached message was deleted. Remove any unavailable attachments, reattach the files and save again.'
+				),
+				timeout: 10000
+			};
+		case 'mail.NO_SUCH_UPLOAD':
+			return {
+				message: t(
+					'label.draft_attachment_expired',
+					'An attachment has expired. Remove it, attach the file again and save.'
+				),
+				timeout: 10000
+			};
 		default:
 			return {
 				message: t('label.error_try_again', 'Something went wrong, please try again'),

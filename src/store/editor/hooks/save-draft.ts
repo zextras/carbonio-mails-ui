@@ -137,18 +137,31 @@ export const useSaveDraftFromEditor = (
 				return;
 			}
 
-			const handleError = (err: string): void => {
+			const handleError = (err: string, code?: string): void => {
 				useEditorsStore.getState().setDraftSaveProcessStatus(editorId, {
 					status: 'aborted',
 					abortReason: err
 				});
 
+				let label = t('label.error_try_again', 'Something went wrong, please try again');
+				if (code === 'mail.NO_SUCH_MSG') {
+					label = t(
+						'label.draft_missing_reattach',
+						'The draft or an attached message was deleted. Remove any unavailable attachments, reattach the files and save again.'
+					);
+				} else if (code === 'mail.NO_SUCH_UPLOAD') {
+					label = t(
+						'label.draft_attachment_expired',
+						'An attachment has expired. Remove it, attach the file again and save.'
+					);
+				}
 				createSnackbar({
 					key: `save-draft`,
 					replace: true,
 					severity: 'error',
-					label: t('label.error_try_again', 'Something went wrong, please try again'),
-					autoHideTimeout: 3000
+					label,
+					autoHideTimeout:
+						code === 'mail.NO_SUCH_MSG' || code === 'mail.NO_SUCH_UPLOAD' ? 10000 : 3000
 				});
 				options?.onError && options.onError(err);
 			};
@@ -157,7 +170,7 @@ export const useSaveDraftFromEditor = (
 			saveDraftEmailStoreAction({ editor })
 				.then((res) => {
 					if ('Fault' in res) {
-						handleError(res.Fault.Detail?.Error?.Detail);
+						handleError(res.Fault.Detail?.Error?.Detail, res.Fault.Detail?.Error?.Code);
 						return;
 					}
 
