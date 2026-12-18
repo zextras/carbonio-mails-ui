@@ -70,10 +70,10 @@ importers:
         version: 12.0.4(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1))(date-fns@4.1.0)(lodash@4.18.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@zextras/carbonio-shell-ui':
         specifier: 15.5.2
-        version: 15.5.2(6ca26ad2c46e1641b860de9d3697fdde)
+        version: 15.5.2(fd71e1178dde6bb5200151ab8558e799)
       '@zextras/carbonio-ui-commons':
         specifier: 2.7.0
-        version: 2.7.0(27126a0f554d38debfea3a6a1ad750bf)
+        version: 2.7.0(a2da7dfab5a45c5fb323348a90cc3eaf)
       '@zextras/carbonio-ui-preview':
         specifier: 5.0.1
         version: 5.0.1(@types/react@18.3.33)(@zextras/carbonio-design-system@12.0.4(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1))(date-fns@4.1.0)(lodash@4.18.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -93,8 +93,8 @@ importers:
         specifier: 1.15.2
         version: 1.15.2
       core-js:
-        specifier: 3.49.0
-        version: 3.49.0
+        specifier: 3.52.0
+        version: 3.52.0
       darkreader:
         specifier: 4.9.117
         version: 4.9.117
@@ -269,7 +269,7 @@ importers:
         version: 4.1.12(vitest@4.1.12)
       '@zextras/carbonio-search-ui':
         specifier: github:zextras/carbonio-search-ui#v0.1.43
-        version: https://codeload.github.com/zextras/carbonio-search-ui/tar.gz/c0e5dcd6999b869a8e111405c6644f69242f2f3e(@types/react@18.3.33)(@zextras/carbonio-design-system@12.0.4(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1))(date-fns@4.1.0)(lodash@4.18.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@zextras/carbonio-shell-ui@15.5.2(6ca26ad2c46e1641b860de9d3697fdde))(use-sync-external-store@1.6.0(react@18.3.1))
+        version: https://codeload.github.com/zextras/carbonio-search-ui/tar.gz/c0e5dcd6999b869a8e111405c6644f69242f2f3e(@types/react@18.3.33)(@zextras/carbonio-design-system@12.0.4(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1))(date-fns@4.1.0)(lodash@4.18.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@zextras/carbonio-shell-ui@15.5.2(fd71e1178dde6bb5200151ab8558e799))(use-sync-external-store@1.6.0(react@18.3.1))
       '@zextras/carbonio-ui-configs':
         specifier: 2.1.1
         version: 2.1.1(@testing-library/dom@10.4.2)(@types/eslint@9.6.1)(typescript@5.9.3)
@@ -3556,6 +3556,9 @@ packages:
 
   core-js@3.50.0:
     resolution: {integrity: sha512-BRWgOLKkFeCgRudR6zrs8p9XJZcE14grzKMMssoYrk6krtuEZ7MTKPIY5RzOnqsEKIR9kst7wNzphttraT+Yqw==}
+
+  core-js@3.52.0:
+    resolution: {integrity: sha512-mlIMGqd1XxzbdIJzEYnhj5V/z4ciyZ4V4xsw13z2ZINqviuET66XPGcqsUIWd4pcu7DIc9Ar/p9iwZV6PNDviA==}
 
   core-util-is@1.0.3:
     resolution: {integrity: sha512-ZQBvi1DcpJ4GDqanjucZ2Hj3wEO5pZDS89BWbkcrvdxksJorwUDDZamX9ldFkp9aw2lmBDLgkObEA4DWNJ9FYQ==}
@@ -10895,12 +10898,12 @@ snapshots:
       react-datepicker: 7.5.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react-dom: 18.3.1(react@18.3.1)
 
-  '@zextras/carbonio-search-ui@https://codeload.github.com/zextras/carbonio-search-ui/tar.gz/c0e5dcd6999b869a8e111405c6644f69242f2f3e(@types/react@18.3.33)(@zextras/carbonio-design-system@12.0.4(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1))(date-fns@4.1.0)(lodash@4.18.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@zextras/carbonio-shell-ui@15.5.2(6ca26ad2c46e1641b860de9d3697fdde))(use-sync-external-store@1.6.0(react@18.3.1))':
+  '@zextras/carbonio-search-ui@https://codeload.github.com/zextras/carbonio-search-ui/tar.gz/c0e5dcd6999b869a8e111405c6644f69242f2f3e(@types/react@18.3.33)(@zextras/carbonio-design-system@12.0.4(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1))(date-fns@4.1.0)(lodash@4.18.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@zextras/carbonio-shell-ui@15.5.2(fd71e1178dde6bb5200151ab8558e799))(use-sync-external-store@1.6.0(react@18.3.1))':
     dependencies:
       '@emotion/react': 11.14.0(@types/react@18.3.33)(react@18.3.1)
       '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1)
       '@zextras/carbonio-design-system': 12.0.4(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1))(date-fns@4.1.0)(lodash@4.18.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      '@zextras/carbonio-shell-ui': 15.5.2(6ca26ad2c46e1641b860de9d3697fdde)
+      '@zextras/carbonio-shell-ui': 15.5.2(fd71e1178dde6bb5200151ab8558e799)
       core-js: 3.50.0
       i18next: 22.5.1
       immer: 10.2.0
@@ -10915,11 +10918,11 @@ snapshots:
       - supports-color
       - use-sync-external-store
 
-  '@zextras/carbonio-shell-ui@15.5.2(6ca26ad2c46e1641b860de9d3697fdde)':
+  '@zextras/carbonio-shell-ui@15.5.2(fd71e1178dde6bb5200151ab8558e799)':
     dependencies:
       '@fontsource/roboto': 5.3.0
       '@zextras/carbonio-ui-soap-lib': 1.3.3
-      core-js: 3.49.0
+      core-js: 3.52.0
       darkreader: 4.9.133
       date-fns: 4.4.0
       i18next: 22.5.1
@@ -10944,14 +10947,14 @@ snapshots:
       - preact-render-to-string
       - use-sync-external-store
 
-  '@zextras/carbonio-ui-commons@2.7.0(27126a0f554d38debfea3a6a1ad750bf)':
+  '@zextras/carbonio-ui-commons@2.7.0(a2da7dfab5a45c5fb323348a90cc3eaf)':
     dependencies:
       '@emotion/react': 11.14.0(@types/react@18.3.33)(react@18.3.1)
       '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1)
       '@mui/icons-material': 5.18.0(@mui/material@5.18.0(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.33)(react@18.3.1)
       '@mui/material': 5.18.0(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@zextras/carbonio-design-system': 12.0.4(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.33)(react@18.3.1))(@types/react@18.3.33)(react@18.3.1))(date-fns@4.1.0)(lodash@4.18.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      '@zextras/carbonio-shell-ui': 15.5.2(6ca26ad2c46e1641b860de9d3697fdde)
+      '@zextras/carbonio-shell-ui': 15.5.2(fd71e1178dde6bb5200151ab8558e799)
       '@zextras/carbonio-ui-soap-lib': 1.3.3
       core-js: 3.47.0
       i18next: 22.5.1
@@ -10980,7 +10983,7 @@ snapshots:
       eslint-plugin-jest: 27.9.0(@typescript-eslint/eslint-plugin@6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
       eslint-plugin-jest-dom: 5.10.1(@testing-library/dom@10.4.2)(eslint@8.57.1)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@8.57.1)
-      eslint-plugin-prettier: 5.5.6(@types/eslint@9.6.1)(eslint-config-prettier@10.1.8(eslint@8.57.0))(eslint@8.57.1)(prettier@3.8.4)
+      eslint-plugin-prettier: 5.5.6(@types/eslint@9.6.1)(eslint-config-prettier@10.1.8(eslint@8.57.1))(eslint@8.57.1)(prettier@3.8.4)
       eslint-plugin-react: 7.37.5(eslint@8.57.1)
       eslint-plugin-react-hooks: 4.6.2(eslint@8.57.1)
       eslint-plugin-sonarjs: 0.21.0(eslint@8.57.1)
@@ -11796,6 +11799,8 @@ snapshots:
 
   core-js@3.50.0: {}
 
+  core-js@3.52.0: {}
+
   core-util-is@1.0.3: {}
 
   cosmiconfig-typescript-loader@6.3.0(@types/node@25.9.1)(cosmiconfig@9.0.1(typescript@5.9.3))(typescript@5.9.3):
@@ -12459,7 +12464,7 @@ snapshots:
       lodash: 4.18.1
       metric-lcs: 0.1.2
 
-  eslint-plugin-prettier@5.5.6(@types/eslint@9.6.1)(eslint-config-prettier@10.1.8(eslint@8.57.0))(eslint@8.57.1)(prettier@3.8.4):
+  eslint-plugin-prettier@5.5.6(@types/eslint@9.6.1)(eslint-config-prettier@10.1.8(eslint@8.57.1))(eslint@8.57.1)(prettier@3.8.4):
     dependencies:
       eslint: 8.57.1
       prettier: 3.8.4
@@ -14506,7 +14511,7 @@ snapshots:
       '@posthog/browser-common': 0.9.12
       '@posthog/core': 1.67.0
       '@posthog/types': 1.423.0
-      core-js: 3.49.0
+      core-js: 3.52.0
       dompurify: 3.4.17
       fflate: 0.4.8
       preact: 10.29.8
