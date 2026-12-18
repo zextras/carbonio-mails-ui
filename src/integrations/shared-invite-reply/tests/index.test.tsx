@@ -9,8 +9,21 @@ import React from 'react';
 import { screen, within } from '@testing-library/react';
 
 import { setupTest } from '@test-setup';
+import { createSoapAPIInterceptor } from '@test-utils/network/msw/create-api-interceptor';
 import { generateMessage } from '__test__/generators/generateMessage';
+import {
+	CreateMountPointRequest,
+	CreateMountpointResponse
+} from 'api/mount-shared-folder-soap-api';
+import { createMountpointResponse } from 'api/tests/fixtures/create-mountpoint-response';
 import SharedCalendarResponse from 'integrations/shared-invite-reply/index';
+import { parseShareInvite, ShareInvite } from 'integrations/shared-invite-reply/parse-share-invite';
+
+const toShareInvite = (sharedContent: string): ShareInvite => {
+	const shareInvite = parseShareInvite(sharedContent);
+	if (!shareInvite) throw new Error('not a share invitation');
+	return shareInvite;
+};
 
 describe('SharedCalendarResponse component', () => {
 	it('should use a non-ambiguous name for the folder', async () => {
@@ -22,7 +35,9 @@ describe('SharedCalendarResponse component', () => {
 			'</share>';
 		const mailMsg = generateMessage({ id: '1' });
 
-		setupTest(<SharedCalendarResponse sharedContent={sharedContent} mailMsg={mailMsg} />);
+		setupTest(
+			<SharedCalendarResponse shareInvite={toShareInvite(sharedContent)} mailMsg={mailMsg} />
+		);
 
 		const folderNameInput = await screen.findByRole('textbox', { name: /label\.folder_name/i });
 		expect(folderNameInput).toHaveValue('Inbox label.of who is sharing'); // Inbox of who is sharing
@@ -38,7 +53,9 @@ describe('SharedCalendarResponse component', () => {
 			<link view="appointment" perm="r" name="${name}" id="10"/>
 		</share>`;
 		const mailMsg = generateMessage({ id: '1' });
-		setupTest(<SharedCalendarResponse sharedContent={sharedContent} mailMsg={mailMsg} />);
+		setupTest(
+			<SharedCalendarResponse shareInvite={toShareInvite(sharedContent)} mailMsg={mailMsg} />
+		);
 
 		const folderNameInput = screen.getByRole('textbox', { name: /label.calendar_name/i });
 		expect(folderNameInput).toHaveValue(`${name} label.of ${grantorName}`);
@@ -54,10 +71,41 @@ describe('SharedCalendarResponse component', () => {
 			<link view="contact" perm="r" name="${name}" id="7"/>
 		</share>`;
 		const mailMsg = generateMessage({ id: '1' });
-		setupTest(<SharedCalendarResponse sharedContent={sharedContent} mailMsg={mailMsg} />);
+		setupTest(
+			<SharedCalendarResponse shareInvite={toShareInvite(sharedContent)} mailMsg={mailMsg} />
+		);
 
 		const folderNameInput = screen.getByRole('textbox', { name: /label.addressbook_name/i });
 		expect(folderNameInput).toHaveValue(`${name} label.of ${grantorName}`);
+	});
+
+	it('should mount the folder of the grantor named in the share when the user accepts', async () => {
+		const sharedContent =
+			'<share action="new" version="0.2" xmlns="urn:zimbraShare">\n' +
+			'  <grantee name="Grantee" id="48f92217-8022-4a54-a091-3b9ad31afeb7" email="grantee@demo.test"/>\n' +
+			'  <grantor name="Owner" id="754a3061-910b-4923-a02f-496067c26c87" email="owner@demo.test"/>\n' +
+			'  <link view="message" perm="r" name="Shared folder" id="257"/>\n' +
+			'</share>';
+		const mountpointRequest = createSoapAPIInterceptor<
+			CreateMountPointRequest,
+			CreateMountpointResponse
+		>('CreateMountpoint', createMountpointResponse);
+		createSoapAPIInterceptor('MsgAction', { action: { id: '1', op: 'trash' } });
+		const mailMsg = generateMessage({ id: '1' });
+		const { user } = setupTest(
+			<SharedCalendarResponse shareInvite={toShareInvite(sharedContent)} mailMsg={mailMsg} />
+		);
+
+		await user.click(screen.getByRole('button', { name: /label\.accept/i }));
+
+		const { link } = await mountpointRequest;
+		expect(link).toEqual(
+			expect.objectContaining({
+				zid: '754a3061-910b-4923-a02f-496067c26c87',
+				rid: '257',
+				view: 'message'
+			})
+		);
 	});
 
 	describe('notes', () => {
@@ -74,7 +122,7 @@ describe('SharedCalendarResponse component', () => {
 				body: '<div>Share details<hr /><p>Please have a look &amp; reply<br>Thanks<br></p></div>'
 			});
 			const { user } = setupTest(
-				<SharedCalendarResponse sharedContent={sharedContent} mailMsg={mailMsg} />
+				<SharedCalendarResponse shareInvite={toShareInvite(sharedContent)} mailMsg={mailMsg} />
 			);
 
 			await user.click(screen.getByRole('button', { name: /label\.show_more_info/i }));
@@ -92,7 +140,7 @@ describe('SharedCalendarResponse component', () => {
 				body: 'Share details<hr /><span data-testid="notes-markup">formatted</span> notes'
 			});
 			const { user } = setupTest(
-				<SharedCalendarResponse sharedContent={sharedContent} mailMsg={mailMsg} />
+				<SharedCalendarResponse shareInvite={toShareInvite(sharedContent)} mailMsg={mailMsg} />
 			);
 
 			await user.click(screen.getByRole('button', { name: /label\.show_more_info/i }));
