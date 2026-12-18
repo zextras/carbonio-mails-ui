@@ -19,6 +19,7 @@ import {
 import { t } from '@zextras/carbonio-shell-ui';
 import { FOLDERS } from '@zextras/carbonio-ui-commons';
 
+import { ShareInvite } from 'integrations/shared-invite-reply/parse-share-invite';
 import LabelRow from 'integrations/shared-invite-reply/parts/label-row';
 import ResponseActions from 'integrations/shared-invite-reply/parts/response-actions';
 import { ShareCalendarRoleOptions, findLabel } from 'integrations/shared-invite-reply/parts/utils';
@@ -35,42 +36,32 @@ const NotesText = styled(Text)`
 `;
 
 type SharedCalendarResponseReturnType = {
-	sharedContent: string;
+	shareInvite: ShareInvite;
 	mailMsg: MailMessage;
 };
 
 const SharedCalendarResponse: FC<SharedCalendarResponseReturnType> = ({
-	sharedContent,
+	shareInvite,
 	mailMsg
 }): ReactElement => {
-	const rights = useMemo(
-		() => sharedContent?.split('<link ')[1].split('perm="')[1].split('" ')[0],
-		[sharedContent]
-	);
+	const {
+		rights,
+		view,
+		grantorId: zid,
+		folderId: rid,
+		grantorName: owner,
+		granteeName: grantee,
+		folderName: sharedContentItem
+	} = shareInvite;
 
 	const shareCalendarRoleOptions = useMemo(
-		() => ShareCalendarRoleOptions(t, rights?.includes('p')),
+		() => ShareCalendarRoleOptions(t, rights.includes('p')),
 		[rights]
 	);
 
 	const role = useMemo(
-		() => findLabel(shareCalendarRoleOptions, rights || '') ?? '',
+		() => findLabel(shareCalendarRoleOptions, rights) ?? '',
 		[shareCalendarRoleOptions, rights]
-	);
-
-	const view = useMemo(
-		() => sharedContent?.split('<link ')[1]?.split('view="')[1]?.split('" ')[0],
-		[sharedContent]
-	);
-
-	const zid = useMemo(
-		() => sharedContent?.split('<grantor ')[1]?.split('id="')[1]?.split('"')[0],
-		[sharedContent]
-	);
-
-	const rid = useMemo(
-		() => sharedContent?.split('<link ')[1].split('id="')[1].split('" ')[0]?.split('"')[0],
-		[sharedContent]
 	);
 
 	const notes = useMemo(() => {
@@ -107,20 +98,6 @@ const SharedCalendarResponse: FC<SharedCalendarResponseReturnType> = ({
 		}
 		return 'None';
 	}, [rights]);
-
-	const owner = useMemo(
-		() => sharedContent?.split('<grantor ')[1]?.split('name="')[1]?.split('"')[0],
-		[sharedContent]
-	);
-	const grantee = useMemo(
-		() => sharedContent?.split('<grantee ')[1]?.split('name="')[1]?.split('"')[0],
-		[sharedContent]
-	);
-
-	const sharedContentItem = useMemo(
-		() => sharedContent?.split('<link ')[1]?.split('name="')[1]?.split('" ')[0],
-		[sharedContent]
-	);
 
 	const [showMoreInfo, setShowMoreInfo] = useState(false);
 
