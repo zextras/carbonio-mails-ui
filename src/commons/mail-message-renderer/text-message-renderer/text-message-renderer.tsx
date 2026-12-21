@@ -20,8 +20,11 @@ type TextMessageRendererType = {
 
 export const TextMessageRenderer = ({ body }: TextMessageRendererType): React.JSX.Element => {
 	const [showQuotedText, setShowQuotedText] = useState(false);
-	const originalText = getOriginalTextContent(body.content);
-	const quoted = getQuotedTextFromOriginalContent(body.content, originalText);
+	const originalText = useMemo(() => getOriginalTextContent(body.content), [body.content]);
+	const quoted = useMemo(
+		() => getQuotedTextFromOriginalContent(body.content, originalText),
+		[body.content, originalText]
+	);
 
 	const convertedHTML = useMemo(() => {
 		const content = showQuotedText ? body.content : originalText;

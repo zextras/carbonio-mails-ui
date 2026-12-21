@@ -10,16 +10,28 @@ import { LineType } from 'commons/utils';
 
 const contentType = 'text/html';
 const NON_WHITESPACE_REGEX = /\S+/;
-const TRIM_REGEX = /^\s+|\s+$/g;
 
 // Regexes for finding stuff in msg content
 const SPLIT_REGEX = /\r\n|\r|\n/;
 
+// The regexes below can start a match only at a few places (where a word, a number or a
+// run of dashes begins, or right before an "@"), so a long line is scanned in linear time.
+
+// a word followed by the colon that ends the line, such as "wrote:"
+const TRAILING_WORD_REGEX = /(?<!\w)(\w+):$/;
+
 // regexes for finding a delimiter such as "On DATE, NAME (EMAIL) wrote:"
-const ORIG_EMAIL_REGEX = /[^@\s]+@[A-Za-z0-9-]{2,}(\.[A-Za-z0-9-]{2,})+/;
+// (one character before the "@" is enough to recognise an address)
+const ORIG_EMAIL_REGEX = /[^@\s]@[A-Za-z0-9-]{2,}(?:\.[A-Za-z0-9-]{2,})+/;
 
 // matches "03/07/2014" or "March 3, 2014" by looking for year 20xx
-const ORIG_DATE_REGEX = /\d+\s*(\/|-|, )20\d\d/;
+const ORIG_DATE_REGEX = /(?<!\d)\d+\s*(?:\/|-|, )20\d\d/;
+
+// separators such as "----- Original Message -----" and the blank space after them
+const ORIGINAL_MESSAGE_SEPARATOR_REGEX = /(?<!-)--+\s*Original Message\s*--+\s*/gi;
+const ORIGINAL_MESSAGE_DE_SEPARATOR_REGEX = /(?<!-)--+\s*Originalnachricht\s*--+\s*/gi;
+const FORWARDED_MESSAGE_SEPARATOR_REGEX = /(?<!-)--+\s*Forwarded Message\s*--+\s*/gi;
+const FORWARDED_MESSAGE_DE_SEPARATOR_REGEX = /(?<!-)--+\s*Weitergeleitete Nachricht\s*--+\s*/gi;
 
 // eslint-disable-next-line no-useless-concat
 const ORIG_INTRO_DE_REGEX = new RegExp('^(-{2,}|' + 'auf' + '\\s+)', 'i');
@@ -74,6 +86,7 @@ const MSG_REGEXES = [
 ];
 
 const SCRIPT_REGEX = /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi;
+const SCRIPT_END_REGEX = /<\/script>/gi;
 
 const IGNORE_NODE: Record<string, boolean> = {
 	'#comment': true,
@@ -98,11 +111,12 @@ const flatten = (node: ChildNode, list: Array<ChildNode>): void => {
 
 function getLineType(testLine: string): LineTypeValue {
 	let type: LineTypeValue = LineType.ORIG_UNKNOWN;
+	const lowerCaseLine = testLine.toLowerCase();
 	for (let j = 0; j < MSG_REGEXES.length; j += 1) {
 		const msgTest = MSG_REGEXES[j];
 		const { regex } = msgTest;
 		if (msgTest.type !== LineType.ORIG_HEADER) {
-			if (regex.test(testLine.toLowerCase())) {
+			if (regex.test(lowerCaseLine)) {
 				if (msgTest.type === LineType.ORIG_QUOTED && /^\s*\|.*\|\s*$/.test(testLine)) {
 					// eslint-disable-next-line no-continue
 					continue;
@@ -114,7 +128,7 @@ function getLineType(testLine: string): LineTypeValue {
 	}
 
 	if (type === LineType.ORIG_UNKNOWN) {
-		const m = testLine.match(/(\w+):$/);
+		const m = testLine.match(TRAILING_WORD_REGEX);
 		const verb = m && m[1] && m[1].toLowerCase();
 		if (verb) {
 			let points = 0;
@@ -147,13 +161,8 @@ function checkNodeContent(node: ChildNode): LineTypeValue | null {
 	return type === LineType.ORIG_SEP_STRONG || type === LineType.ORIG_WROTE_STRONG ? type : null;
 }
 
-// TODO: can it be replaced with trim by lodash?
 export function trim(str: string | null): string {
-	if (!str) {
-		return '';
-	}
-
-	return str.replace(TRIM_REGEX, '');
+	return str ? str.trim() : '';
 }
 
 function isHRElement(nodeName: string, el: unknown): el is HTMLHRElement {
@@ -242,7 +251,7 @@ function processNodeList(nodeList: Array<ChildNode>): { done: boolean; sepNode: 
 					const el1 = nodeList[i + j];
 					if (el1 && el1.nodeName === '#text') {
 						str += el1.nodeValue;
-						if (/:$/.test(str)) {
+						if (str.endsWith(':')) {
 							type = getLineType(trim(str));
 							if (type === LineType.ORIG_WROTE_STRONG) {
 								i += j;
@@ -278,12 +287,21 @@ function processNodeList(nodeList: Array<ChildNode>): { done: boolean; sepNode: 
 	return { done, sepNode };
 }
 
+// Every script block ends with "</script>", so the text after the last one has none:
+// leaving it out of the search keeps the search linear on long bodies.
+function removeScripts(text: string): string {
+	const scriptEnds = Array.from(text.matchAll(SCRIPT_END_REGEX));
+	const lastScriptEnd = scriptEnds[scriptEnds.length - 1];
+	const scriptsEnd = lastScriptEnd ? lastScriptEnd.index + lastScriptEnd[0].length : 0;
+	return text.slice(0, scriptsEnd).replace(SCRIPT_REGEX, '') + text.slice(scriptsEnd);
+}
+
 export function getOriginalHtmlContent(text: string): string {
 	if (!text) {
 		return '';
 	}
 
-	const processedText = text.replace(SCRIPT_REGEX, '');
+	const processedText = removeScripts(text);
 
 	const parser = new DOMParser();
 	const htmlDoc = parser.parseFromString(processedText, 'text/html');
@@ -300,8 +318,7 @@ function getTextFromBlock(block: Array<string> | undefined): string | null {
 	if (!(block && block.length)) {
 		return null;
 	}
-	let originalText = `${block.join('\n')}\n`;
-	originalText = originalText.replace(/\s+$/, '\n');
+	const originalText = `${block.join('\n').trimEnd()}\n`;
 	return NON_WHITESPACE_REGEX.test(originalText) ? originalText : null;
 }
 
@@ -344,11 +361,7 @@ function checkInlineWrote(
 }
 
 function replaceDuplicateDiv(text: string): string {
-	text = text.replace('</div></div>', '</div>');
-	if (text.indexOf('</div></div>') !== -1) {
-		text = replaceDuplicateDiv(text);
-	}
-	return text;
+	return text.replace(/(?:<\/div>){2,}/g, '</div>');
 }
 
 function plainTextToHTML(str: string): string {
@@ -403,7 +416,7 @@ export function getOriginalTextContent(text: string): string {
 			nextLine &&
 			type === LineType.ORIG_UNKNOWN &&
 			(ORIG_INTRO_REGEX.test(testLine) || ORIG_INTRO_DE_REGEX.test(testLine)) &&
-			nextLine.match(/\w+:$/)
+			TRAILING_WORD_REGEX.test(nextLine)
 		) {
 			testLine = [testLine, nextLine].join(' ');
 			type = getLineType(testLine);
@@ -497,15 +510,8 @@ export function getOriginalTextContent(text: string): string {
 
 	// If we have a STRONG separator (eg "--- Original Message ---"), consider it authoritative and return the text that precedes it
 	if (count[LineType.ORIG_SEP_STRONG] > 0) {
-		let block: Array<string> = [];
-		for (let i = 0; i < results.length; i += 1) {
-			const result = results[i];
-			if (result.type === LineType.ORIG_SEP_STRONG) {
-				break;
-			}
-			block = block.concat(result.block);
-		}
-		// eslint-disable-next-line @typescript-eslint/no-use-before-define
+		const separatorIndex = results.findIndex((result) => result.type === LineType.ORIG_SEP_STRONG);
+		const block = results.slice(0, separatorIndex).flatMap((result) => result.block);
 		originalText = getTextFromBlock(block);
 		if (originalText) {
 			return originalText;
@@ -586,7 +592,7 @@ export function getQuotedTextFromOriginalContent(body: string, originalContent: 
 					break;
 				}
 				case 'original': {
-					const zimbraQuoted = htmlBody.split(/\s*--+\s*Original Message\s*--+\s*/gi);
+					const zimbraQuoted = htmlBody.split(ORIGINAL_MESSAGE_SEPARATOR_REGEX);
 					htmlDoc.body.innerHTML = '';
 					zimbraQuoted.splice(1).forEach((item) => {
 						const div = htmlDoc.createElement('div');
@@ -597,7 +603,7 @@ export function getQuotedTextFromOriginalContent(body: string, originalContent: 
 					break;
 				}
 				case 'original_de': {
-					const zimbraQuoted = htmlBody.split(/\s*--+\s*Originalnachricht\s*--+\s*/gi);
+					const zimbraQuoted = htmlBody.split(ORIGINAL_MESSAGE_DE_SEPARATOR_REGEX);
 					htmlDoc.body.innerHTML = '';
 					zimbraQuoted.splice(1).forEach((item) => {
 						const div = htmlDoc.createElement('div');
@@ -608,7 +614,7 @@ export function getQuotedTextFromOriginalContent(body: string, originalContent: 
 					break;
 				}
 				case 'forward': {
-					const zimbraQuoted = htmlBody.split(/\s*--+\s*Forwarded Message\s*--+\s*/gi);
+					const zimbraQuoted = htmlBody.split(FORWARDED_MESSAGE_SEPARATOR_REGEX);
 					htmlDoc.body.innerHTML = '';
 					zimbraQuoted.splice(1).forEach((item) => {
 						const div = htmlDoc.createElement('div');
@@ -619,7 +625,7 @@ export function getQuotedTextFromOriginalContent(body: string, originalContent: 
 					break;
 				}
 				case 'forward_de': {
-					const zimbraQuoted = htmlBody.split(/\s*--+\s*Weitergeleitete Nachricht\s*--+\s*/gi);
+					const zimbraQuoted = htmlBody.split(FORWARDED_MESSAGE_DE_SEPARATOR_REGEX);
 					htmlDoc.body.innerHTML = '';
 					zimbraQuoted.splice(1).forEach((item) => {
 						const div = htmlDoc.createElement('div');
@@ -649,7 +655,13 @@ export function getQuotedTextFromOriginalContent(body: string, originalContent: 
 			htmlDoc.getElementsByClassName('OutlookMessageHeader').length > 0 &&
 			htmlDoc.getElementsByClassName('OutlookMessageHeader')[0]
 		) {
-			const zimbraQuoted = htmlBody.split(/class="OutlookMessageHeader"[^>]*?>/i);
+			// A header tag ends with ">", so only the body up to its last ">" can hold one:
+			// the text after it is added back to the last part without being searched.
+			const lastTagEnd = htmlBody.lastIndexOf('>') + 1;
+			const zimbraQuoted = htmlBody
+				.slice(0, lastTagEnd)
+				.split(/class="OutlookMessageHeader"[^>]*?>/i);
+			zimbraQuoted[zimbraQuoted.length - 1] += htmlBody.slice(lastTagEnd);
 			htmlDoc.body.innerHTML = '';
 			zimbraQuoted.splice(1).forEach((item) => {
 				const div = htmlDoc.createElement('div');

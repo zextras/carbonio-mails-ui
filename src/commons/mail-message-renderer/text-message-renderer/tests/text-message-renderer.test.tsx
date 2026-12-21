@@ -8,6 +8,12 @@ import React from 'react';
 
 import { TextMessageRenderer } from '../text-message-renderer';
 import { setupTest, screen } from '@test-setup';
+import { getOriginalTextContent } from 'commons/get-quoted-text-util';
+
+vi.mock('commons/get-quoted-text-util', async (importOriginal) => {
+	const original = await importOriginal<typeof import('commons/get-quoted-text-util')>();
+	return { ...original, getOriginalTextContent: vi.fn(original.getOriginalTextContent) };
+});
 
 describe('TextMessageRenderer', () => {
 	describe('Basic text handling', () => {
@@ -74,6 +80,19 @@ describe('TextMessageRenderer', () => {
 			expect(screen.getByTestId('text-message-renderer-container').innerHTML).toContain(
 				'Quoted message'
 			);
+		});
+
+		it('does not look for the quoted text again when the quoted text is revealed', async () => {
+			const content = 'Reply\n> Quoted message';
+			const { user } = setupTest(<TextMessageRenderer body={{ content }} />);
+			const callsBeforeClick = vi.mocked(getOriginalTextContent).mock.calls.length;
+
+			await user.click(screen.getByRole('button', { name: 'label.show_quoted_text' }));
+
+			expect(screen.getByTestId('text-message-renderer-container')).toHaveTextContent(
+				'Quoted message'
+			);
+			expect(getOriginalTextContent).toHaveBeenCalledTimes(callsBeforeClick);
 		});
 
 		it('handles multiple levels of quoted text', () => {
