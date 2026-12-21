@@ -109,46 +109,47 @@ const flatten = (node: ChildNode, list: Array<ChildNode>): void => {
 	}
 };
 
-function getLineType(testLine: string): LineTypeValue {
-	let type: LineTypeValue = LineType.ORIG_UNKNOWN;
-	const lowerCaseLine = testLine.toLowerCase();
-	for (let j = 0; j < MSG_REGEXES.length; j += 1) {
-		const msgTest = MSG_REGEXES[j];
-		const { regex } = msgTest;
-		if (msgTest.type !== LineType.ORIG_HEADER) {
-			if (regex.test(lowerCaseLine)) {
-				if (msgTest.type === LineType.ORIG_QUOTED && /^\s*\|.*\|\s*$/.test(testLine)) {
-					// eslint-disable-next-line no-continue
-					continue;
-				}
-				type = msgTest.type;
-				break;
-			}
-		}
+function matchesLineRegex(
+	msgTest: (typeof MSG_REGEXES)[number],
+	testLine: string,
+	lowerCaseLine: string
+): boolean {
+	if (msgTest.type === LineType.ORIG_HEADER || !msgTest.regex.test(lowerCaseLine)) {
+		return false;
 	}
+	// a line enclosed in "|", such as a table row, is not a quoted line
+	return !(msgTest.type === LineType.ORIG_QUOTED && /^\s*\|.*\|\s*$/.test(testLine));
+}
 
-	if (type === LineType.ORIG_UNKNOWN) {
-		const m = testLine.match(TRAILING_WORD_REGEX);
-		const verb = m && m[1] && m[1].toLowerCase();
-		if (verb) {
-			let points = 0;
-			// eslint-disable-next-line no-nested-ternary
-			points = points ? 5 : verb === 'changed' ? 0 : 2;
-			if (ORIG_EMAIL_REGEX.test(testLine)) {
-				points += 4;
-			}
-			if (ORIG_DATE_REGEX.test(testLine)) {
-				points += 3;
-			}
-			if (points >= 7) {
-				type = LineType.ORIG_WROTE_STRONG;
-			}
-			if (points >= 5) {
-				type = LineType.ORIG_WROTE_WEAK;
-			}
-		}
+// scores a line such as "On DATE, NAME (EMAIL) wrote:"
+function getWroteLineType(testLine: string): LineTypeValue {
+	const verb = TRAILING_WORD_REGEX.exec(testLine)?.[1].toLowerCase();
+	if (!verb) {
+		return LineType.ORIG_UNKNOWN;
+	}
+	let type: LineTypeValue = LineType.ORIG_UNKNOWN;
+	let points = verb === 'changed' ? 0 : 2;
+	if (ORIG_EMAIL_REGEX.test(testLine)) {
+		points += 4;
+	}
+	if (ORIG_DATE_REGEX.test(testLine)) {
+		points += 3;
+	}
+	if (points >= 7) {
+		type = LineType.ORIG_WROTE_STRONG;
+	}
+	if (points >= 5) {
+		type = LineType.ORIG_WROTE_WEAK;
 	}
 	return type;
+}
+
+function getLineType(testLine: string): LineTypeValue {
+	const lowerCaseLine = testLine.toLowerCase();
+	const lineRegex = MSG_REGEXES.find((msgTest) =>
+		matchesLineRegex(msgTest, testLine, lowerCaseLine)
+	);
+	return lineRegex ? lineRegex.type : getWroteLineType(testLine);
 }
 
 function checkNodeContent(node: ChildNode): LineTypeValue | null {
@@ -223,75 +224,86 @@ function prune(node: Node, clipNode: boolean): void {
 		prune(p, false);
 	}
 }
-function processNodeList(nodeList: Array<ChildNode>): { done: boolean; sepNode: ChildNode | null } {
-	const results = [];
-	const count: { [key: string]: number } = {};
-	let sepNode = null;
-	let done = false;
-	let prevEl = null;
-	let prevType = null;
+function startsWroteLine(text: string): boolean {
+	return (
+		ORIG_DATE_REGEX.test(text) || ORIG_INTRO_REGEX.test(text) || ORIG_INTRO_DE_REGEX.test(text)
+	);
+}
 
-	for (let i = 0, ln = nodeList.length; i < ln; i += 1) {
-		const el = nodeList[i];
-		if (el.nodeType === 1) {
-			el.normalize();
-		}
-		const nodeName = el.nodeName.toLowerCase();
-		let type = checkNode(el);
-
-		if (type === LineType.ORIG_UNKNOWN && el.nodeName === '#text') {
-			const nodeValue = el.nodeValue as string;
-			if (
-				ORIG_DATE_REGEX.test(nodeValue) ||
-				ORIG_INTRO_REGEX.test(nodeValue) ||
-				ORIG_INTRO_DE_REGEX.test(nodeValue)
-			) {
-				let str = nodeValue;
-				for (let j = 1; j < 10; j += 1) {
-					const el1 = nodeList[i + j];
-					if (el1 && el1.nodeName === '#text') {
-						str += el1.nodeValue;
-						if (str.endsWith(':')) {
-							type = getLineType(trim(str));
-							if (type === LineType.ORIG_WROTE_STRONG) {
-								i += j;
-								break;
-							}
-						}
-					}
+// A line such as "On DATE, NAME wrote:" can be split over several text nodes: this joins the
+// text node at the index with the text nodes that follow it and gets the type of the result.
+function getJoinedTextType(nodeList: Array<ChildNode>, index: number): LineTypeValue {
+	let type: LineTypeValue = LineType.ORIG_UNKNOWN;
+	let str = nodeList[index].nodeValue as string;
+	for (let j = index + 1; j < index + 10; j += 1) {
+		const nextNode = nodeList[j];
+		if (nextNode?.nodeName === '#text') {
+			str += nextNode.nodeValue;
+			if (str.endsWith(':')) {
+				type = getLineType(trim(str));
+				if (type === LineType.ORIG_WROTE_STRONG) {
+					return type;
 				}
 			}
 		}
+	}
+	return type;
+}
 
+function getNodeType(nodeList: Array<ChildNode>, index: number): LineTypeValue | null {
+	const el = nodeList[index];
+	if (el.nodeType === 1) {
+		el.normalize();
+	}
+	const type = checkNode(el);
+	if (
+		type === LineType.ORIG_UNKNOWN &&
+		el.nodeName === '#text' &&
+		startsWroteLine(el.nodeValue as string)
+	) {
+		return getJoinedTextType(nodeList, index);
+	}
+	return type;
+}
+
+function isSeparatorType(type: LineTypeValue, prevType: LineTypeValue | null): boolean {
+	return (
+		type === LineType.ORIG_SEP_STRONG ||
+		type === LineType.ORIG_WROTE_STRONG ||
+		(type === LineType.ORIG_HEADER && prevType === LineType.ORIG_LINE)
+	);
+}
+
+function findSeparatorNode(nodeList: Array<ChildNode>): ChildNode | null {
+	let prevEl: ChildNode | null = null;
+	let prevType: LineTypeValue | null = null;
+	for (let i = 0; i < nodeList.length; i += 1) {
+		const type = getNodeType(nodeList, i);
 		if (type !== null) {
-			results.push({ type, node: el, nodeName });
-			count[type as string] = (count[type as string] || 0) + 1;
-
-			if (
-				type === LineType.ORIG_SEP_STRONG ||
-				type === LineType.ORIG_WROTE_STRONG ||
-				(type === LineType.ORIG_HEADER && prevType === LineType.ORIG_LINE)
-			) {
-				sepNode = type === LineType.ORIG_HEADER ? prevEl : el;
-				done = true;
-				break;
+			if (isSeparatorType(type, prevType)) {
+				return type === LineType.ORIG_HEADER ? prevEl : nodeList[i];
 			}
-
-			prevEl = el;
+			prevEl = nodeList[i];
 			prevType = type;
 		}
 	}
+	return null;
+}
+
+// removes the separator node and everything after it; returns whether one was found
+function processNodeList(nodeList: Array<ChildNode>): boolean {
+	const sepNode = findSeparatorNode(nodeList);
 	if (sepNode) {
 		prune(sepNode, true);
 	}
-	return { done, sepNode };
+	return sepNode !== null;
 }
 
 // Every script block ends with "</script>", so the text after the last one has none:
 // leaving it out of the search keeps the search linear on long bodies.
 function removeScripts(text: string): string {
 	const scriptEnds = Array.from(text.matchAll(SCRIPT_END_REGEX));
-	const lastScriptEnd = scriptEnds[scriptEnds.length - 1];
+	const lastScriptEnd = scriptEnds.at(-1);
 	const scriptsEnd = lastScriptEnd ? lastScriptEnd.index + lastScriptEnd[0].length : 0;
 	return text.slice(0, scriptsEnd).replace(SCRIPT_REGEX, '') + text.slice(scriptsEnd);
 }
@@ -309,7 +321,7 @@ export function getOriginalHtmlContent(text: string): string {
 
 	const nodeList: Array<ChildNode> = [];
 	flatten(htmlNode, nodeList);
-	const { done } = processNodeList(nodeList);
+	const done = processNodeList(nodeList);
 
 	return done && htmlNode.textContent ? htmlNode.innerHTML : processedText;
 }
