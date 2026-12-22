@@ -9,9 +9,11 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Collapse, Container, Padding, Row } from '@zextras/carbonio-design-system';
 import { useIntegratedComponent, useUserSettings } from '@zextras/carbonio-shell-ui';
 
+import { FallbackOnError } from 'commons/fallback-on-error';
 import { MailMessageRenderer } from 'commons/mail-message-renderer/mail-message-renderer';
 import { isFocusModeMailView } from 'helpers/external-tabs';
 import SharedInviteReply from 'integrations/shared-invite-reply/index';
+import { parseShareInvite } from 'integrations/shared-invite-reply/parse-share-invite';
 import { msgActionEmailStoreAction } from 'store/emails/actions/msg-action-action';
 import { MailMessage, IncompleteMessage } from 'types/messages';
 import AttachmentsBlock from 'views/app/detail-panel/preview/attachments-block';
@@ -63,7 +65,7 @@ export const MailPreviewContent = ({
 		[showModal, message, readReceiptSetting]
 	);
 
-	const showShareInvite = useMemo(
+	const shareInvite = useMemo(
 		() =>
 			message &&
 			message?.shr &&
@@ -71,7 +73,9 @@ export const MailPreviewContent = ({
 			message.fragment &&
 			!message?.fragment.includes('revoked') &&
 			!message?.fragment.includes('has accepted') &&
-			!message?.fragment.includes('has declined'),
+			!message?.fragment.includes('has declined')
+				? parseShareInvite(message.shr[0].content)
+				: undefined,
 		[message]
 	);
 
@@ -115,12 +119,15 @@ export const MailPreviewContent = ({
 								<InviteResponse mailMsg={message} moveToTrash={moveToTrash} />
 							</Container>
 						)}
-						{!showAppointmentInvite && showShareInvite && (
-							<SharedInviteReply sharedContent={message.shr[0].content} mailMsg={message} />
+						{!showAppointmentInvite && shareInvite && (
+							<FallbackOnError
+								key={message.id}
+								fallback={<MailMessageRenderer message={message} />}
+							>
+								<SharedInviteReply shareInvite={shareInvite} mailMsg={message} />
+							</FallbackOnError>
 						)}
-						{!showAppointmentInvite && !showShareInvite && (
-							<MailMessageRenderer message={message} />
-						)}
+						{!showAppointmentInvite && !shareInvite && <MailMessageRenderer message={message} />}
 					</Padding>
 					<ReadReceiptModal
 						open={showReadReceiptModal}
