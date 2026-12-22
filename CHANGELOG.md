@@ -1,3 +1,7 @@
+## <small>1.54.6 (2026-12-22)</small>
+
+* fix(CO-4822): open a share invitation with incomplete share details as a normal message (#1495) ([67ef7c8](https://github.com/zextras/carbonio-mails-ui/commit/67ef7c8)), closes [#1495](https://github.com/zextras/carbonio-mails-ui/issues/1495)
+
 ## <small>1.54.5 (2026-12-16)</small>
 
 * fix(CO-4992): keep a mail filter from being saved with a condition left empty (#1479) ([89b7e94](https://github.com/zextras/carbonio-mails-ui/commit/89b7e94)), closes [#1479](https://github.com/zextras/carbonio-mails-ui/issues/1479)
