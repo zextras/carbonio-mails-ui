@@ -22,6 +22,35 @@ describe('deleteRecipientCertificate', () => {
 		expect(result).toEqual({ data: mockResponse });
 	});
 
+	it('should put the e-mail in the path as a single encoded segment', async () => {
+		const fetchMock = vi.fn(() => Promise.resolve({ ok: true, status: 204 }));
+		global.fetch = fetchMock as Mock;
+
+		await deleteRecipientCertificate('john+news@example.com');
+
+		expect(fetchMock).toHaveBeenCalledWith(
+			'/service/extension/encryption/smime/recipient/john%2Bnews%40example.com',
+			{ method: 'DELETE', headers: { 'Content-Type': 'application/json' } }
+		);
+	});
+
+	it.each(['', '..'])(
+		'should return error without calling the API when the e-mail is "%s"',
+		async (value) => {
+			const fetchMock = vi.fn();
+			global.fetch = fetchMock as Mock;
+			const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+				/* mock implementation */
+			});
+
+			const result = await deleteRecipientCertificate(value);
+
+			expect(result).toEqual({ error: expect.any(TypeError) });
+			expect(fetchMock).not.toHaveBeenCalled();
+			consoleErrorSpy.mockRestore();
+		}
+	);
+
 	it('should return error when the API call returns a non-OK response', async () => {
 		const mockResponse = { ok: false, status: 404, statusText: 'Not Found' };
 		global.fetch = vi.fn(() => Promise.resolve(mockResponse)) as Mock;

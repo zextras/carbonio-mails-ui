@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { encodePathSegment } from 'helpers/url-path';
 import { Certificate } from 'types/certificates/certificates';
 
 export async function getPersonalCertificates(
@@ -11,7 +12,7 @@ export async function getPersonalCertificates(
 ): Promise<{ data: Certificate[] } | { error: unknown }> {
 	try {
 		const response = await fetch(
-			`/service/extension/encryption/smime/personal/list/${email ?? ''}`,
+			`/service/extension/encryption/smime/personal/list/${email === undefined ? '' : encodePathSegment(email)}`,
 			{
 				method: 'GET'
 			}
