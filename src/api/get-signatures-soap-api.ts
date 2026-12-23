@@ -8,6 +8,7 @@ import { GenericSoapApiError } from '@zextras/carbonio-ui-commons';
 import { soapFetchV2 } from '@zextras/carbonio-ui-soap-lib';
 import { map, escape } from 'lodash';
 
+import { escapeXml } from 'helpers/xml';
 import { Signature } from 'types/settings';
 
 export type GetSignaturesRequest = {
@@ -50,16 +51,16 @@ export async function signatureRequest(data: any): Promise<{ response: any }> {
 		ItemsDeleteRequest = map(
 			itemsDelete,
 			(sign) =>
-				`<DeleteSignatureRequest xmlns="urn:zimbraAccount" requestId='${sign.index}'><signature id='${sign.id}'/></DeleteSignatureRequest>`
+				`<DeleteSignatureRequest xmlns="urn:zimbraAccount" requestId='${escapeXml(sign.index)}'><signature id='${escapeXml(sign.id)}'/></DeleteSignatureRequest>`
 		).join('');
 	}
 	if (itemsAdd?.length) {
 		ItemsAddRequest = map(
 			itemsAdd,
 			(sign) =>
-				`<CreateSignatureRequest  xmlns="urn:zimbraAccount"><signature name='${
+				`<CreateSignatureRequest  xmlns="urn:zimbraAccount"><signature name='${escapeXml(
 					sign.label
-				}'><content type="text/html">${escape(
+				)}'><content type="text/html">${escape(
 					sign.description
 				)}</content></signature></CreateSignatureRequest>`
 		).join('');
@@ -68,7 +69,7 @@ export async function signatureRequest(data: any): Promise<{ response: any }> {
 		ItemsEditRequest = map(
 			itemsEdit,
 			(sign) => `<ModifySignatureRequest  xmlns="urn:zimbraAccount"> 
-			<signature id='${sign.id}' name='${sign.label}'> 
+			<signature id='${escapeXml(sign.id)}' name='${escapeXml(sign.label)}'> 
 				<content type="text/html">${escape(sign.description)}</content>
 			</signature>
 		</ModifySignatureRequest>`
@@ -90,7 +91,7 @@ export async function signatureRequest(data: any): Promise<{ response: any }> {
 			<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope">
 				<soap:Header>
 					<context xmlns="urn:zimbra">
-						<account by="name">${account.name}</account>
+						<account by="name">${escapeXml(account.name)}</account>
 						<format type="js"/>
 					</context>
 				</soap:Header>

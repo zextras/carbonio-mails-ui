@@ -5,9 +5,10 @@
  */
 import { Identity, updateAccount, updateSettings } from '@zextras/carbonio-shell-ui';
 import { ApiManager, legacyXmlSoapFetch } from '@zextras/carbonio-ui-soap-lib';
-import { isArray, map } from 'lodash';
+import { map } from 'lodash';
 
 import { MAIL_APP_ID } from 'constants/index';
+import { escapeXml } from 'helpers/xml';
 
 type AccountSettings = {
 	[key: string]: string | number | Array<string | number> | undefined;
@@ -44,7 +45,8 @@ function getRequestForProps(props: PropsMods | undefined, appId: string): string
 	return props
 		? `<ModifyPropertiesRequest xmlns="urn:zimbraAccount">${map(
 				props,
-				(prop, key) => `<prop name="${key}" zimlet="${prop.app ?? appId}">${prop.value}</prop>`
+				(prop, key) =>
+					`<prop name="${escapeXml(key)}" zimlet="${escapeXml(prop.app ?? appId)}">${escapeXml(String(prop.value))}</prop>`
 			)}</ModifyPropertiesRequest>`
 		: '';
 }
@@ -53,27 +55,27 @@ function getRequestForPrefs(prefs: PrefsMods | undefined): string {
 	return prefs
 		? `<ModifyPrefsRequest xmlns="urn:zimbraAccount">${map(
 				prefs,
-				(value, key) => `<pref name="${key}">${value}</pref>`
+				(value, key) => `<pref name="${escapeXml(key)}">${escapeXml(String(value))}</pref>`
 			).join('')}</ModifyPrefsRequest>`
 		: '';
 }
 
+function getAddressList(tag: 'whiteList' | 'blackList', addresses: unknown): string {
+	if (!Array.isArray(addresses)) {
+		return '';
+	}
+	const items = addresses.map((email) => `<addr>${escapeXml(email)}</addr>`).join('');
+	return `<${tag}>${items}</${tag}>`;
+}
+
 function getRequestForAmavisSendersListAttrs(attrs: AttrsMods | undefined): string {
-	return attrs?.amavisWhitelistSender || attrs?.amavisBlacklistSender
-		? `<ModifyWhiteBlackListRequest xmlns="urn:zimbraAccount">${
-				attrs?.amavisWhitelistSender && isArray(attrs?.amavisWhitelistSender)
-					? `<whiteList>${attrs?.amavisWhitelistSender
-							.map((email) => `<addr>${email}</addr>`)
-							.join('')}</whiteList>`
-					: ''
-			}${
-				attrs?.amavisBlacklistSender && isArray(attrs?.amavisBlacklistSender)
-					? `<blackList>${attrs?.amavisBlacklistSender
-							.map((email) => `<addr>${email}</addr>`)
-							.join('')}</blackList>`
-					: ''
-			}</ModifyWhiteBlackListRequest>`
-		: '';
+	if (!attrs?.amavisWhitelistSender && !attrs?.amavisBlacklistSender) {
+		return '';
+	}
+	return `<ModifyWhiteBlackListRequest xmlns="urn:zimbraAccount">${getAddressList(
+		'whiteList',
+		attrs.amavisWhitelistSender
+	)}${getAddressList('blackList', attrs.amavisBlacklistSender)}</ModifyWhiteBlackListRequest>`;
 }
 
 function getRequestForIdentities(identity: IdentityMods | undefined): string {
@@ -82,11 +84,12 @@ function getRequestForIdentities(identity: IdentityMods | undefined): string {
 			? map(
 					identity.modifyList,
 					(item) =>
-						`<ModifyIdentityRequest xmlns="urn:zimbraAccount" requestId="0"><identity id="${
+						`<ModifyIdentityRequest xmlns="urn:zimbraAccount" requestId="0"><identity id="${escapeXml(
 							item.id
-						}">${map(item.prefs, (value, key) => `<a name="${key}">${value}</a>`).join(
-							''
-						)}</identity></ModifyIdentityRequest>`
+						)}">${map(
+							item.prefs,
+							(value, key) => `<a name="${escapeXml(key)}">${escapeXml(String(value))}</a>`
+						).join('')}</identity></ModifyIdentityRequest>`
 				).join('')
 			: ''
 	}`;

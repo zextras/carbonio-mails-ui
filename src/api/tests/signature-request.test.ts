@@ -26,6 +26,27 @@ describe('signatureRequest', () => {
 			})
 		).rejects.toThrow('signature name already exists');
 	});
+
+	it('escapes the XML special characters of the signature names, ids and the account', async () => {
+		(globalThis.fetch as Mock).mockResolvedValueOnce({
+			json: async () => ({ Body: { BatchResponse: {} } })
+		});
+
+		await signatureRequest({
+			itemsAdd: [{ label: `Gabriele's <sig>`, description: 'text' }],
+			itemsEdit: [{ id: `id'2`, label: 'R&D', description: 'text' }],
+			itemsDelete: [{ id: `id'3`, index: 0 }],
+			account: { name: 'a&b@example.com' }
+		});
+
+		const { body } = (globalThis.fetch as Mock).mock.calls[0][1];
+		expect(body).toContain(`<signature name='Gabriele&apos;s &lt;sig&gt;'>`);
+		expect(body).toContain(`<signature id='id&apos;2' name='R&amp;D'>`);
+		expect(body).toContain(`<signature id='id&apos;3'/>`);
+		expect(body).toContain('<account by="name">a&amp;b@example.com</account>');
+		const document = new DOMParser().parseFromString(body.trim(), 'application/xml');
+		expect(document.querySelector('parsererror')).toBeNull();
+	});
 });
 
 describe('getCreatedSignatureId', () => {
