@@ -111,8 +111,8 @@ importers:
         specifier: 22.5.1
         version: 22.5.1
       immer:
-        specifier: 9.0.21
-        version: 9.0.21
+        specifier: 10.2.0
+        version: 10.2.0
       juice:
         specifier: 11.1.1
         version: 11.1.1
@@ -160,7 +160,7 @@ importers:
         version: 11.1.1
       zustand:
         specifier: 4.5.7
-        version: 4.5.7(@types/react@18.3.33)(immer@9.0.21)(react@18.3.1)
+        version: 4.5.7(@types/react@18.3.33)(immer@10.2.0)(react@18.3.1)
     devDependencies:
       '@babel/core':
         specifier: 7.29.20
@@ -16329,6 +16329,14 @@ snapshots:
   yocto-queue@1.2.2: {}
 
   yoctocolors@2.1.2: {}
+
+  zustand@4.5.7(@types/react@18.3.33)(immer@10.2.0)(react@18.3.1):
+    dependencies:
+      use-sync-external-store: 1.6.0(react@18.3.1)
+    optionalDependencies:
+      '@types/react': 18.3.33
+      immer: 10.2.0
+      react: 18.3.1
 
   zustand@4.5.7(@types/react@18.3.33)(immer@9.0.21)(react@18.3.1):
     dependencies:
