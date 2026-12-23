@@ -138,6 +138,26 @@ describe('saveSettings', () => {
 		);
 		expect(() => parseXml(request)).not.toThrow();
 	});
+
+	it('sends an emptied sender list as an empty element and leaves out a list that did not change', async () => {
+		vi.mocked(legacyXmlSoapFetch).mockResolvedValue({});
+
+		await saveSettings({ attrs: { amavisBlacklistSender: [] } }, APP_ID);
+
+		const request = vi.mocked(legacyXmlSoapFetch).mock.calls[0][1] as string;
+		expect(request).toContain(
+			'<ModifyWhiteBlackListRequest xmlns="urn:zimbraAccount"><blackList></blackList></ModifyWhiteBlackListRequest>'
+		);
+	});
+
+	it('sends no sender list request when neither list changed', async () => {
+		vi.mocked(legacyXmlSoapFetch).mockResolvedValue({});
+
+		await saveSettings({ prefs: { zimbraPrefFromDisplay: 'name' } }, APP_ID);
+
+		const request = vi.mocked(legacyXmlSoapFetch).mock.calls[0][1] as string;
+		expect(request).not.toContain('ModifyWhiteBlackListRequest');
+	});
 });
 
 function parseXml(xml: string): Document {

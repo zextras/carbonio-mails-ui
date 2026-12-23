@@ -60,22 +60,22 @@ function getRequestForPrefs(prefs: PrefsMods | undefined): string {
 		: '';
 }
 
+function getAddressList(tag: 'whiteList' | 'blackList', addresses: unknown): string {
+	if (!isArray(addresses)) {
+		return '';
+	}
+	const items = addresses.map((email) => `<addr>${escapeXml(email)}</addr>`).join('');
+	return `<${tag}>${items}</${tag}>`;
+}
+
 function getRequestForAmavisSendersListAttrs(attrs: AttrsMods | undefined): string {
-	return attrs?.amavisWhitelistSender || attrs?.amavisBlacklistSender
-		? `<ModifyWhiteBlackListRequest xmlns="urn:zimbraAccount">${
-				attrs?.amavisWhitelistSender && isArray(attrs?.amavisWhitelistSender)
-					? `<whiteList>${attrs?.amavisWhitelistSender
-							.map((email) => `<addr>${escapeXml(email)}</addr>`)
-							.join('')}</whiteList>`
-					: ''
-			}${
-				attrs?.amavisBlacklistSender && isArray(attrs?.amavisBlacklistSender)
-					? `<blackList>${attrs?.amavisBlacklistSender
-							.map((email) => `<addr>${escapeXml(email)}</addr>`)
-							.join('')}</blackList>`
-					: ''
-			}</ModifyWhiteBlackListRequest>`
-		: '';
+	if (!attrs?.amavisWhitelistSender && !attrs?.amavisBlacklistSender) {
+		return '';
+	}
+	return `<ModifyWhiteBlackListRequest xmlns="urn:zimbraAccount">${getAddressList(
+		'whiteList',
+		attrs.amavisWhitelistSender
+	)}${getAddressList('blackList', attrs.amavisBlacklistSender)}</ModifyWhiteBlackListRequest>`;
 }
 
 function getRequestForIdentities(identity: IdentityMods | undefined): string {
