@@ -5,7 +5,7 @@
  */
 import { Identity, updateAccount, updateSettings } from '@zextras/carbonio-shell-ui';
 import { ApiManager, legacyXmlSoapFetch } from '@zextras/carbonio-ui-soap-lib';
-import { isArray, map } from 'lodash';
+import { map } from 'lodash';
 
 import { MAIL_APP_ID } from 'constants/index';
 import { escapeXml } from 'helpers/xml';
@@ -61,7 +61,7 @@ function getRequestForPrefs(prefs: PrefsMods | undefined): string {
 }
 
 function getAddressList(tag: 'whiteList' | 'blackList', addresses: unknown): string {
-	if (!isArray(addresses)) {
+	if (!Array.isArray(addresses)) {
 		return '';
 	}
 	const items = addresses.map((email) => `<addr>${escapeXml(email)}</addr>`).join('');
