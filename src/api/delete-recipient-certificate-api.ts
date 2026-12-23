@@ -4,14 +4,19 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { encodePathSegment } from 'helpers/url-path';
+
 export async function deleteRecipientCertificate(
 	email: string
 ): Promise<{ data: Response } | { error: unknown }> {
 	try {
-		const response = await fetch(`/service/extension/encryption/smime/recipient/${email}`, {
-			method: 'DELETE',
-			headers: { 'Content-Type': 'application/json' }
-		});
+		const response = await fetch(
+			`/service/extension/encryption/smime/recipient/${encodePathSegment(email)}`,
+			{
+				method: 'DELETE',
+				headers: { 'Content-Type': 'application/json' }
+			}
+		);
 
 		if (!response.ok) {
 			console.error('Response not OK:', response.status, response.statusText);
