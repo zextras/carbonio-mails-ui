@@ -1,3 +1,7 @@
+## <small>1.54.7 (2026-12-23)</small>
+
+* fix(CO-4827): save settings and signatures whose values contain quotes, & or < (#1499) ([3029f5f](https://github.com/zextras/carbonio-mails-ui/commit/3029f5f)), closes [#1499](https://github.com/zextras/carbonio-mails-ui/issues/1499)
+
 ## <small>1.54.6 (2026-12-22)</small>
 
 * fix(CO-4822): open a share invitation with incomplete share details as a normal message (#1495) ([67ef7c8](https://github.com/zextras/carbonio-mails-ui/commit/67ef7c8)), closes [#1495](https://github.com/zextras/carbonio-mails-ui/issues/1495)
