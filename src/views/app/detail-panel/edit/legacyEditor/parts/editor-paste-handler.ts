@@ -38,6 +38,7 @@ async function uploadImage(file: File, editorId: string): Promise<UploadImageRes
 		contentId,
 		aid,
 		uploadId: uuid(),
+		sourceFile: file,
 		isInline: true,
 		uploadStatus: {
 			status: 'running',

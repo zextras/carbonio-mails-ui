@@ -20,6 +20,7 @@ export type UnsavedAttachment = AbstractAttachment & {
 	aid?: string;
 	mid?: string;
 	uploadId?: string;
+	sourceFile?: File;
 	uploadStatus?: AttachmentUploadProcessStatus;
 	uploadAbortController?: AbortController;
 };
