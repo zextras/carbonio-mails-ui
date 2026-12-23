@@ -110,4 +110,41 @@ describe('saveSettings', () => {
 		await saveSettings(settings, APP_ID);
 		expect(vi.mocked(apiManagerInstance.setPollingPreference)).toHaveBeenCalledWith(pollingSetting);
 	});
+
+	it('escapes the XML special characters of every value it puts in the request', async () => {
+		vi.mocked(legacyXmlSoapFetch).mockResolvedValue({});
+		const special = `Gabriele's <R&D> "team"`;
+		const escaped = 'Gabriele&apos;s &lt;R&amp;D&gt; &quot;team&quot;';
+
+		await saveSettings(
+			{
+				props: { propKey: { app: APP_ID, value: special } },
+				prefs: { zimbraPrefFromDisplay: special },
+				attrs: { amavisWhitelistSender: ['a&b@example.com'], amavisBlacklistSender: ['<c>@x.com'] },
+				identity: {
+					modifyList: { id: { id: `id"1`, prefs: { zimbraPrefIdentityName: special } } }
+				}
+			},
+			APP_ID
+		);
+
+		const request = vi.mocked(legacyXmlSoapFetch).mock.calls[0][1] as string;
+		expect(request).toContain(`<prop name="propKey" zimlet="appId">${escaped}</prop>`);
+		expect(request).toContain(`<pref name="zimbraPrefFromDisplay">${escaped}</pref>`);
+		expect(request).toContain('<whiteList><addr>a&amp;b@example.com</addr></whiteList>');
+		expect(request).toContain('<blackList><addr>&lt;c&gt;@x.com</addr></blackList>');
+		expect(request).toContain(
+			`<identity id="id&quot;1"><a name="zimbraPrefIdentityName">${escaped}</a></identity>`
+		);
+		expect(() => parseXml(request)).not.toThrow();
+	});
 });
+
+function parseXml(xml: string): Document {
+	const document = new DOMParser().parseFromString(xml, 'application/xml');
+	const error = document.querySelector('parsererror');
+	if (error) {
+		throw new Error(error.textContent ?? 'invalid XML');
+	}
+	return document;
+}
