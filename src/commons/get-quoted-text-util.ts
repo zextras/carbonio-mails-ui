@@ -10,16 +10,28 @@ import { LineType } from 'commons/utils';
 
 const contentType = 'text/html';
 const NON_WHITESPACE_REGEX = /\S+/;
-const TRIM_REGEX = /^\s+|\s+$/g;
 
 // Regexes for finding stuff in msg content
 const SPLIT_REGEX = /\r\n|\r|\n/;
 
+// The regexes below can start a match only at a few places (where a word, a number or a
+// run of dashes begins, or right before an "@"), so a long line is scanned in linear time.
+
+// a word followed by the colon that ends the line, such as "wrote:"
+const TRAILING_WORD_REGEX = /(?<!\w)(\w+):$/;
+
 // regexes for finding a delimiter such as "On DATE, NAME (EMAIL) wrote:"
-const ORIG_EMAIL_REGEX = /[^@\s]+@[A-Za-z0-9-]{2,}(\.[A-Za-z0-9-]{2,})+/;
+// (one character before the "@" is enough to recognise an address)
+const ORIG_EMAIL_REGEX = /[^@\s]@[A-Za-z0-9-]{2,}(?:\.[A-Za-z0-9-]{2,})+/;
 
 // matches "03/07/2014" or "March 3, 2014" by looking for year 20xx
-const ORIG_DATE_REGEX = /\d+\s*(\/|-|, )20\d\d/;
+const ORIG_DATE_REGEX = /(?<!\d)\d+\s*(?:\/|-|, )20\d\d/;
+
+// separators such as "----- Original Message -----" and the blank space after them
+const ORIGINAL_MESSAGE_SEPARATOR_REGEX = /(?<!-)--+\s*Original Message\s*--+\s*/gi;
+const ORIGINAL_MESSAGE_DE_SEPARATOR_REGEX = /(?<!-)--+\s*Originalnachricht\s*--+\s*/gi;
+const FORWARDED_MESSAGE_SEPARATOR_REGEX = /(?<!-)--+\s*Forwarded Message\s*--+\s*/gi;
+const FORWARDED_MESSAGE_DE_SEPARATOR_REGEX = /(?<!-)--+\s*Weitergeleitete Nachricht\s*--+\s*/gi;
 
 // eslint-disable-next-line no-useless-concat
 const ORIG_INTRO_DE_REGEX = new RegExp('^(-{2,}|' + 'auf' + '\\s+)', 'i');
@@ -74,6 +86,7 @@ const MSG_REGEXES = [
 ];
 
 const SCRIPT_REGEX = /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi;
+const SCRIPT_END_REGEX = /<\/script>/gi;
 
 const IGNORE_NODE: Record<string, boolean> = {
 	'#comment': true,
@@ -96,45 +109,47 @@ const flatten = (node: ChildNode, list: Array<ChildNode>): void => {
 	}
 };
 
-function getLineType(testLine: string): LineTypeValue {
-	let type: LineTypeValue = LineType.ORIG_UNKNOWN;
-	for (let j = 0; j < MSG_REGEXES.length; j += 1) {
-		const msgTest = MSG_REGEXES[j];
-		const { regex } = msgTest;
-		if (msgTest.type !== LineType.ORIG_HEADER) {
-			if (regex.test(testLine.toLowerCase())) {
-				if (msgTest.type === LineType.ORIG_QUOTED && /^\s*\|.*\|\s*$/.test(testLine)) {
-					// eslint-disable-next-line no-continue
-					continue;
-				}
-				type = msgTest.type;
-				break;
-			}
-		}
+function matchesLineRegex(
+	msgTest: (typeof MSG_REGEXES)[number],
+	testLine: string,
+	lowerCaseLine: string
+): boolean {
+	if (msgTest.type === LineType.ORIG_HEADER || !msgTest.regex.test(lowerCaseLine)) {
+		return false;
 	}
+	// a line enclosed in "|", such as a table row, is not a quoted line
+	return !(msgTest.type === LineType.ORIG_QUOTED && /^\s*\|.*\|\s*$/.test(testLine));
+}
 
-	if (type === LineType.ORIG_UNKNOWN) {
-		const m = testLine.match(/(\w+):$/);
-		const verb = m && m[1] && m[1].toLowerCase();
-		if (verb) {
-			let points = 0;
-			// eslint-disable-next-line no-nested-ternary
-			points = points ? 5 : verb === 'changed' ? 0 : 2;
-			if (ORIG_EMAIL_REGEX.test(testLine)) {
-				points += 4;
-			}
-			if (ORIG_DATE_REGEX.test(testLine)) {
-				points += 3;
-			}
-			if (points >= 7) {
-				type = LineType.ORIG_WROTE_STRONG;
-			}
-			if (points >= 5) {
-				type = LineType.ORIG_WROTE_WEAK;
-			}
-		}
+// scores a line such as "On DATE, NAME (EMAIL) wrote:"
+function getWroteLineType(testLine: string): LineTypeValue {
+	const verb = TRAILING_WORD_REGEX.exec(testLine)?.[1].toLowerCase();
+	if (!verb) {
+		return LineType.ORIG_UNKNOWN;
+	}
+	let type: LineTypeValue = LineType.ORIG_UNKNOWN;
+	let points = verb === 'changed' ? 0 : 2;
+	if (ORIG_EMAIL_REGEX.test(testLine)) {
+		points += 4;
+	}
+	if (ORIG_DATE_REGEX.test(testLine)) {
+		points += 3;
+	}
+	if (points >= 7) {
+		type = LineType.ORIG_WROTE_STRONG;
+	}
+	if (points >= 5) {
+		type = LineType.ORIG_WROTE_WEAK;
 	}
 	return type;
+}
+
+function getLineType(testLine: string): LineTypeValue {
+	const lowerCaseLine = testLine.toLowerCase();
+	const lineRegex = MSG_REGEXES.find((msgTest) =>
+		matchesLineRegex(msgTest, testLine, lowerCaseLine)
+	);
+	return lineRegex ? lineRegex.type : getWroteLineType(testLine);
 }
 
 function checkNodeContent(node: ChildNode): LineTypeValue | null {
@@ -147,13 +162,8 @@ function checkNodeContent(node: ChildNode): LineTypeValue | null {
 	return type === LineType.ORIG_SEP_STRONG || type === LineType.ORIG_WROTE_STRONG ? type : null;
 }
 
-// TODO: can it be replaced with trim by lodash?
 export function trim(str: string | null): string {
-	if (!str) {
-		return '';
-	}
-
-	return str.replace(TRIM_REGEX, '');
+	return str ? str.trim() : '';
 }
 
 function isHRElement(nodeName: string, el: unknown): el is HTMLHRElement {
@@ -214,68 +224,88 @@ function prune(node: Node, clipNode: boolean): void {
 		prune(p, false);
 	}
 }
-function processNodeList(nodeList: Array<ChildNode>): { done: boolean; sepNode: ChildNode | null } {
-	const results = [];
-	const count: { [key: string]: number } = {};
-	let sepNode = null;
-	let done = false;
-	let prevEl = null;
-	let prevType = null;
+function startsWroteLine(text: string): boolean {
+	return (
+		ORIG_DATE_REGEX.test(text) || ORIG_INTRO_REGEX.test(text) || ORIG_INTRO_DE_REGEX.test(text)
+	);
+}
 
-	for (let i = 0, ln = nodeList.length; i < ln; i += 1) {
-		const el = nodeList[i];
-		if (el.nodeType === 1) {
-			el.normalize();
-		}
-		const nodeName = el.nodeName.toLowerCase();
-		let type = checkNode(el);
-
-		if (type === LineType.ORIG_UNKNOWN && el.nodeName === '#text') {
-			const nodeValue = el.nodeValue as string;
-			if (
-				ORIG_DATE_REGEX.test(nodeValue) ||
-				ORIG_INTRO_REGEX.test(nodeValue) ||
-				ORIG_INTRO_DE_REGEX.test(nodeValue)
-			) {
-				let str = nodeValue;
-				for (let j = 1; j < 10; j += 1) {
-					const el1 = nodeList[i + j];
-					if (el1 && el1.nodeName === '#text') {
-						str += el1.nodeValue;
-						if (/:$/.test(str)) {
-							type = getLineType(trim(str));
-							if (type === LineType.ORIG_WROTE_STRONG) {
-								i += j;
-								break;
-							}
-						}
-					}
+// A line such as "On DATE, NAME wrote:" can be split over several text nodes: this joins the
+// text node at the index with the text nodes that follow it and gets the type of the result.
+function getJoinedTextType(nodeList: Array<ChildNode>, index: number): LineTypeValue {
+	let type: LineTypeValue = LineType.ORIG_UNKNOWN;
+	let str = nodeList[index].nodeValue as string;
+	for (let j = index + 1; j < index + 10; j += 1) {
+		const nextNode = nodeList[j];
+		if (nextNode?.nodeName === '#text') {
+			str += nextNode.nodeValue;
+			if (str.endsWith(':')) {
+				type = getLineType(trim(str));
+				if (type === LineType.ORIG_WROTE_STRONG) {
+					return type;
 				}
 			}
 		}
+	}
+	return type;
+}
 
+function getNodeType(nodeList: Array<ChildNode>, index: number): LineTypeValue | null {
+	const el = nodeList[index];
+	if (el.nodeType === 1) {
+		el.normalize();
+	}
+	const type = checkNode(el);
+	if (
+		type === LineType.ORIG_UNKNOWN &&
+		el.nodeName === '#text' &&
+		startsWroteLine(el.nodeValue as string)
+	) {
+		return getJoinedTextType(nodeList, index);
+	}
+	return type;
+}
+
+function isSeparatorType(type: LineTypeValue, prevType: LineTypeValue | null): boolean {
+	return (
+		type === LineType.ORIG_SEP_STRONG ||
+		type === LineType.ORIG_WROTE_STRONG ||
+		(type === LineType.ORIG_HEADER && prevType === LineType.ORIG_LINE)
+	);
+}
+
+function findSeparatorNode(nodeList: Array<ChildNode>): ChildNode | null {
+	let prevEl: ChildNode | null = null;
+	let prevType: LineTypeValue | null = null;
+	for (let i = 0; i < nodeList.length; i += 1) {
+		const type = getNodeType(nodeList, i);
 		if (type !== null) {
-			results.push({ type, node: el, nodeName });
-			count[type as string] = (count[type as string] || 0) + 1;
-
-			if (
-				type === LineType.ORIG_SEP_STRONG ||
-				type === LineType.ORIG_WROTE_STRONG ||
-				(type === LineType.ORIG_HEADER && prevType === LineType.ORIG_LINE)
-			) {
-				sepNode = type === LineType.ORIG_HEADER ? prevEl : el;
-				done = true;
-				break;
+			if (isSeparatorType(type, prevType)) {
+				return type === LineType.ORIG_HEADER ? prevEl : nodeList[i];
 			}
-
-			prevEl = el;
+			prevEl = nodeList[i];
 			prevType = type;
 		}
 	}
+	return null;
+}
+
+// removes the separator node and everything after it; returns whether one was found
+function processNodeList(nodeList: Array<ChildNode>): boolean {
+	const sepNode = findSeparatorNode(nodeList);
 	if (sepNode) {
 		prune(sepNode, true);
 	}
-	return { done, sepNode };
+	return sepNode !== null;
+}
+
+// Every script block ends with "</script>", so the text after the last one has none:
+// leaving it out of the search keeps the search linear on long bodies.
+function removeScripts(text: string): string {
+	const scriptEnds = Array.from(text.matchAll(SCRIPT_END_REGEX));
+	const lastScriptEnd = scriptEnds.at(-1);
+	const scriptsEnd = lastScriptEnd ? lastScriptEnd.index + lastScriptEnd[0].length : 0;
+	return text.slice(0, scriptsEnd).replace(SCRIPT_REGEX, '') + text.slice(scriptsEnd);
 }
 
 export function getOriginalHtmlContent(text: string): string {
@@ -283,7 +313,7 @@ export function getOriginalHtmlContent(text: string): string {
 		return '';
 	}
 
-	const processedText = text.replace(SCRIPT_REGEX, '');
+	const processedText = removeScripts(text);
 
 	const parser = new DOMParser();
 	const htmlDoc = parser.parseFromString(processedText, 'text/html');
@@ -291,7 +321,7 @@ export function getOriginalHtmlContent(text: string): string {
 
 	const nodeList: Array<ChildNode> = [];
 	flatten(htmlNode, nodeList);
-	const { done } = processNodeList(nodeList);
+	const done = processNodeList(nodeList);
 
 	return done && htmlNode.textContent ? htmlNode.innerHTML : processedText;
 }
@@ -300,8 +330,7 @@ function getTextFromBlock(block: Array<string> | undefined): string | null {
 	if (!(block && block.length)) {
 		return null;
 	}
-	let originalText = `${block.join('\n')}\n`;
-	originalText = originalText.replace(/\s+$/, '\n');
+	const originalText = `${block.join('\n').trimEnd()}\n`;
 	return NON_WHITESPACE_REGEX.test(originalText) ? originalText : null;
 }
 
@@ -344,11 +373,7 @@ function checkInlineWrote(
 }
 
 function replaceDuplicateDiv(text: string): string {
-	text = text.replace('</div></div>', '</div>');
-	if (text.indexOf('</div></div>') !== -1) {
-		text = replaceDuplicateDiv(text);
-	}
-	return text;
+	return text.replace(/(?:<\/div>){2,}/g, '</div>');
 }
 
 function plainTextToHTML(str: string): string {
@@ -403,7 +428,7 @@ export function getOriginalTextContent(text: string): string {
 			nextLine &&
 			type === LineType.ORIG_UNKNOWN &&
 			(ORIG_INTRO_REGEX.test(testLine) || ORIG_INTRO_DE_REGEX.test(testLine)) &&
-			nextLine.match(/\w+:$/)
+			TRAILING_WORD_REGEX.test(nextLine)
 		) {
 			testLine = [testLine, nextLine].join(' ');
 			type = getLineType(testLine);
@@ -497,15 +522,8 @@ export function getOriginalTextContent(text: string): string {
 
 	// If we have a STRONG separator (eg "--- Original Message ---"), consider it authoritative and return the text that precedes it
 	if (count[LineType.ORIG_SEP_STRONG] > 0) {
-		let block: Array<string> = [];
-		for (let i = 0; i < results.length; i += 1) {
-			const result = results[i];
-			if (result.type === LineType.ORIG_SEP_STRONG) {
-				break;
-			}
-			block = block.concat(result.block);
-		}
-		// eslint-disable-next-line @typescript-eslint/no-use-before-define
+		const separatorIndex = results.findIndex((result) => result.type === LineType.ORIG_SEP_STRONG);
+		const block = results.slice(0, separatorIndex).flatMap((result) => result.block);
 		originalText = getTextFromBlock(block);
 		if (originalText) {
 			return originalText;
@@ -586,7 +604,7 @@ export function getQuotedTextFromOriginalContent(body: string, originalContent: 
 					break;
 				}
 				case 'original': {
-					const zimbraQuoted = htmlBody.split(/\s*--+\s*Original Message\s*--+\s*/gi);
+					const zimbraQuoted = htmlBody.split(ORIGINAL_MESSAGE_SEPARATOR_REGEX);
 					htmlDoc.body.innerHTML = '';
 					zimbraQuoted.splice(1).forEach((item) => {
 						const div = htmlDoc.createElement('div');
@@ -597,7 +615,7 @@ export function getQuotedTextFromOriginalContent(body: string, originalContent: 
 					break;
 				}
 				case 'original_de': {
-					const zimbraQuoted = htmlBody.split(/\s*--+\s*Originalnachricht\s*--+\s*/gi);
+					const zimbraQuoted = htmlBody.split(ORIGINAL_MESSAGE_DE_SEPARATOR_REGEX);
 					htmlDoc.body.innerHTML = '';
 					zimbraQuoted.splice(1).forEach((item) => {
 						const div = htmlDoc.createElement('div');
@@ -608,7 +626,7 @@ export function getQuotedTextFromOriginalContent(body: string, originalContent: 
 					break;
 				}
 				case 'forward': {
-					const zimbraQuoted = htmlBody.split(/\s*--+\s*Forwarded Message\s*--+\s*/gi);
+					const zimbraQuoted = htmlBody.split(FORWARDED_MESSAGE_SEPARATOR_REGEX);
 					htmlDoc.body.innerHTML = '';
 					zimbraQuoted.splice(1).forEach((item) => {
 						const div = htmlDoc.createElement('div');
@@ -619,7 +637,7 @@ export function getQuotedTextFromOriginalContent(body: string, originalContent: 
 					break;
 				}
 				case 'forward_de': {
-					const zimbraQuoted = htmlBody.split(/\s*--+\s*Weitergeleitete Nachricht\s*--+\s*/gi);
+					const zimbraQuoted = htmlBody.split(FORWARDED_MESSAGE_DE_SEPARATOR_REGEX);
 					htmlDoc.body.innerHTML = '';
 					zimbraQuoted.splice(1).forEach((item) => {
 						const div = htmlDoc.createElement('div');
@@ -649,7 +667,13 @@ export function getQuotedTextFromOriginalContent(body: string, originalContent: 
 			htmlDoc.getElementsByClassName('OutlookMessageHeader').length > 0 &&
 			htmlDoc.getElementsByClassName('OutlookMessageHeader')[0]
 		) {
-			const zimbraQuoted = htmlBody.split(/class="OutlookMessageHeader"[^>]*?>/i);
+			// A header tag ends with ">", so only the body up to its last ">" can hold one:
+			// the text after it is added back to the last part without being searched.
+			const lastTagEnd = htmlBody.lastIndexOf('>') + 1;
+			const zimbraQuoted = htmlBody
+				.slice(0, lastTagEnd)
+				.split(/class="OutlookMessageHeader"[^>]*?>/i);
+			zimbraQuoted[zimbraQuoted.length - 1] += htmlBody.slice(lastTagEnd);
 			htmlDoc.body.innerHTML = '';
 			zimbraQuoted.splice(1).forEach((item) => {
 				const div = htmlDoc.createElement('div');
