@@ -19,7 +19,7 @@ import type { TFunction } from 'i18next';
 import type { FilterTestLists } from 'types/filters';
 import { CreateFilterContext } from 'views/settings/filters/parts/create-filter-context';
 import CustomSelect from 'views/settings/filters/parts/custom-select';
-import { getBodyOptions } from 'views/settings/filters/parts/utils';
+import { fieldsNotShown, getBodyOptions, toTestFields } from 'views/settings/filters/parts/utils';
 
 type ComponentProps = {
 	t: TFunction;
@@ -29,8 +29,13 @@ type ComponentProps = {
 
 const BodyCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): ReactElement => {
 	const bodyOptions = useMemo(() => getBodyOptions(t), [t]);
-	const [query, setQuery] = useState({ value: '' });
-	const [value, setValue] = useState('');
+	const savedTest = defaultValue?.bodyTest?.[0];
+	const defaultBodyOption = useMemo(
+		() => (savedTest?.negative ? bodyOptions[1] : bodyOptions[0]),
+		[savedTest, bodyOptions]
+	);
+	const [query, setQuery] = useState<{ negative?: string }>(defaultBodyOption.value);
+	const [value, setValue] = useState(savedTest?.value ?? '');
 	const [loadData, setLoadData] = useState(false);
 	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
 	useEffect(() => {
@@ -40,7 +45,7 @@ const BodyCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 				...tmpFilters[activeIndex],
 				filterTests: [
 					{
-						bodyTest: [{ ...query, value }]
+						bodyTest: [{ ...fieldsNotShown(savedTest, ['value']), ...toTestFields(query), value }]
 					}
 				]
 			};
@@ -48,14 +53,9 @@ const BodyCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 			setNewFilters(tmpFilters);
 			setLoadData(false);
 		}
-	}, [activeIndex, newFilters, setNewFilters, loadData, query, value]);
+	}, [activeIndex, newFilters, setNewFilters, loadData, query, value, savedTest]);
 
-	useEffect(() => {
-		if (defaultValue?.bodyTest) {
-			setValue(defaultValue.bodyTest[0]?.value ?? '');
-		}
-	}, [defaultValue]);
-	const handleQueryChange = useCallback((arg: { value: string }) => {
+	const handleQueryChange = useCallback((arg: { negative?: string }) => {
 		setQuery(arg);
 		setLoadData(true);
 	}, []);
@@ -65,12 +65,6 @@ const BodyCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }): Re
 		setLoadData(true);
 	}, []);
 
-	const defaultBodyOption = useMemo(() => {
-		if (defaultValue?.bodyTest?.[0]?.negative) {
-			return bodyOptions[1];
-		}
-		return bodyOptions[0];
-	}, [defaultValue, bodyOptions]);
 	return (
 		<>
 			<Container minWidth="30%" maxWidth="30%" padding={{ right: 'small' }}>

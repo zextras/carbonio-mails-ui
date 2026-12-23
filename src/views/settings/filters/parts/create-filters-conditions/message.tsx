@@ -31,67 +31,6 @@ const MessageCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }):
 	const isOptions = useMemo(() => getIsOptions(t), [t]);
 	const msgOptions = useMemo(() => getMessageOptions(t), [t]);
 
-	const [loadData, setLoadData] = useState(false);
-	const [is, setIs] = useState('TRUE');
-
-	const [selectValue, setSelectValue] = useState({
-		value: { where: 'started' },
-		key: 'conversationTest'
-	});
-	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
-
-	useEffect(() => {
-		if (loadData) {
-			const previousTemp: any = {};
-			switch (selectValue.key) {
-				case 'conversationTest':
-					previousTemp.conversationTest = [
-						is === 'FALSE' ? { ...selectValue.value, negative: '1' } : selectValue.value
-					];
-					break;
-				case 'bulkTest':
-					previousTemp.bulkTest = [is === 'FALSE' ? { negative: '1' } : {}];
-					break;
-				case 'listTest':
-					previousTemp.listTest = [is === 'FALSE' ? { negative: '1' } : {}];
-					break;
-				case 'flaggedTest':
-					previousTemp.flaggedTest = [
-						is === 'FALSE' ? { negative: '1', flagName: 'flagged' } : { flagName: 'flagged' }
-					];
-					break;
-				default:
-					previousTemp.conversationTest = [{ where: 'started' }];
-			}
-			const tmpFilters = newFilters.slice();
-			tmpFilters[activeIndex] = {
-				...tmpFilters[activeIndex],
-				filterTests: [{ ...previousTemp }]
-			};
-
-			setNewFilters(tmpFilters);
-			setLoadData(false);
-		}
-	}, [selectValue, activeIndex, newFilters, setNewFilters, loadData, is]);
-
-	const handleIsChange = useCallback((arg: string) => {
-		setIs(arg);
-		setLoadData(true);
-	}, []);
-
-	const handleOptionChange = useCallback(
-		(arg: {
-			value: {
-				where: string;
-			};
-			key: string;
-		}) => {
-			setSelectValue(arg);
-			setLoadData(true);
-		},
-		[]
-	);
-
 	const defaultIsOption = useMemo(() => {
 		const test = firstRowTest(defaultValue);
 		if (test) {
@@ -123,6 +62,58 @@ const MessageCondition: FC<ComponentProps> = ({ t, activeIndex, defaultValue }):
 		}
 		return msgOptions[0];
 	}, [defaultValue, msgOptions]);
+
+	const [loadData, setLoadData] = useState(false);
+	const [is, setIs] = useState<string>(defaultIsOption.value);
+
+	const [selectValue, setSelectValue] = useState<{ value: object; key: string }>(
+		defaultMsgOption.value
+	);
+	const { newFilters, setNewFilters } = useContext(CreateFilterContext);
+
+	useEffect(() => {
+		if (loadData) {
+			const previousTemp: any = {};
+			switch (selectValue.key) {
+				case 'conversationTest':
+					previousTemp.conversationTest = [
+						is === 'FALSE' ? { ...selectValue.value, negative: true } : selectValue.value
+					];
+					break;
+				case 'bulkTest':
+					previousTemp.bulkTest = [is === 'FALSE' ? { negative: true } : {}];
+					break;
+				case 'listTest':
+					previousTemp.listTest = [is === 'FALSE' ? { negative: true } : {}];
+					break;
+				case 'flaggedTest':
+					previousTemp.flaggedTest = [
+						is === 'FALSE' ? { negative: true, flagName: 'flagged' } : { flagName: 'flagged' }
+					];
+					break;
+				default:
+					previousTemp.conversationTest = [{ where: 'started' }];
+			}
+			const tmpFilters = newFilters.slice();
+			tmpFilters[activeIndex] = {
+				...tmpFilters[activeIndex],
+				filterTests: [{ ...previousTemp }]
+			};
+
+			setNewFilters(tmpFilters);
+			setLoadData(false);
+		}
+	}, [selectValue, activeIndex, newFilters, setNewFilters, loadData, is]);
+
+	const handleIsChange = useCallback((arg: string) => {
+		setIs(arg);
+		setLoadData(true);
+	}, []);
+
+	const handleOptionChange = useCallback((arg: { value: object; key: string }) => {
+		setSelectValue(arg);
+		setLoadData(true);
+	}, []);
 
 	return (
 		<>
